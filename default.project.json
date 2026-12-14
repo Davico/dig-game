@@ -14,7 +14,7 @@
       }
     },
     "Lighting": {
-      "$properties": { "ClockTime": 14, "Brightness": 2.2, "GlobalShadows": true, "OutdoorAmbient": [150, 150, 160] }
+      "$properties": { "ClockTime": 14, "Brightness": 2, "GlobalShadows": true, "OutdoorAmbient": [0.55, 0.55, 0.6], "Ambient": [0.2, 0.2, 0.22] }
     },
     "Workspace": {
       "$properties": { "Gravity": 196.2 }
