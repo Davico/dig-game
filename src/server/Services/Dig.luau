@@ -1,0 +1,245 @@
+--!strict
+-- The dig field: a grid of blocks, but only blocks next to air exist as parts (lazy reveal),
+-- so even a deep field stays light. The server decides every hit.
+local Players = game:GetService("Players")
+local Shared = game:GetService("ReplicatedStorage").Shared
+local Config = require(Shared.Config)
+local Grid = require(Shared.Grid)
+local Net = require(Shared.Net)
+local Data = require(script.Parent.Data)
+local Goals = require(script.Parent.Goals)
+local Models = require(script.Parent.Models)
+
+local Dig = {}
+local B = Config.BLOCK
+local S, D = Config.FIELD.size, Config.FIELD.depth
+
+local air: { [number]: boolean } = {}
+local damage: { [number]: number } = {}
+local parts: { [number]: BasePart } = {}
+local ladders: { [Player]: { BasePart } } = {}
+local lastDig: { [Player]: number } = {}
+local reserved: { [number]: boolean } = {} -- chamber cells (nests): stay air on every reset
+local resetCallbacks: { () -> () } = {}
+
+local blocksFolder = Instance.new("Folder")
+blocksFolder.Name = "Blocks"
+blocksFolder.Parent = workspace
+local laddersFolder = Instance.new("Folder")
+laddersFolder.Name = "Ladders"
+laddersFolder.Parent = workspace
+
+Dig.blocksFolder = blocksFolder
+
+local function isSolid(ix: number, iy: number, iz: number): boolean
+	if not Grid.inField(ix, iy, iz) then return true end
+	return not air[Grid.key(ix, iy, iz)]
+end
+
+local function exposed(ix: number, iy: number, iz: number): boolean
+	if iy == 0 then return true end
+	for _, n in Grid.NEIGHBORS do
+		local x, y, z = ix + n[1], iy + n[2], iz + n[3]
+		if Grid.inField(x, y, z) and air[Grid.key(x, y, z)] then return true end
+	end
+	return false
+end
+
+local function makeBlock(ix: number, iy: number, iz: number)
+	local k = Grid.key(ix, iy, iz)
+	if parts[k] or air[k] then return end
+	local layer = Grid.layerAt(iy)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.Size = Vector3.new(B, B, B)
+	p.CFrame = CFrame.new(Grid.toWorld(ix, iy, iz))
+	p.Color = ((ix + iy + iz) % 2 == 0) and layer.color or layer.color2
+	p.Material = layer.material
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p:SetAttribute("ix", ix)
+	p:SetAttribute("iy", iy)
+	p:SetAttribute("iz", iz)
+	p.Name = layer.name
+	p.Parent = blocksFolder
+	parts[k] = p
+end
+
+local function reveal(ix: number, iy: number, iz: number)
+	for _, n in Grid.NEIGHBORS do
+		local x, y, z = ix + n[1], iy + n[2], iz + n[3]
+		if Grid.inField(x, y, z) and not air[Grid.key(x, y, z)] then makeBlock(x, y, z) end
+	end
+end
+
+function Dig.reserve(cells: { Vector3 })
+	for _, c in cells do reserved[Grid.key(c.X, c.Y, c.Z)] = true end
+end
+
+function Dig.isAir(ix: number, iy: number, iz: number): boolean
+	return not isSolid(ix, iy, iz)
+end
+
+local function build()
+	for _, p in parts do p:Destroy() end
+	table.clear(parts); table.clear(air); table.clear(damage)
+	for k in reserved do air[k] = true end
+	for iy = 0, D - 1 do
+		for iz = 0, S - 1 do
+			for ix = 0, S - 1 do
+				if not air[Grid.key(ix, iy, iz)] and exposed(ix, iy, iz) then makeBlock(ix, iy, iz) end
+			end
+		end
+	end
+end
+
+local function breakBlock(player: Player, ix: number, iy: number, iz: number)
+	local k = Grid.key(ix, iy, iz)
+	local p = parts[k]
+	local layer = Grid.layerAt(iy)
+	if p then
+		local fx = Instance.new("Part")
+		fx.Anchored, fx.CanCollide, fx.CanQuery = true, false, false
+		fx.Size = Vector3.new(B, B, B) * 0.6
+		fx.CFrame = p.CFrame
+		fx.Color = p.Color
+		fx.Material = Enum.Material.Neon
+		fx.Transparency = 0.3
+		fx.Parent = workspace
+		game:GetService("Debris"):AddItem(fx, 0.15)
+		p:Destroy()
+	end
+	parts[k] = nil
+	damage[k] = nil
+	air[k] = true
+	reveal(ix, iy, iz)
+	Data.addCoins(player, if layer.hardness >= 6 then 3 else 1)
+	Goals.done(player, 1)
+end
+
+local function onDig(player: Player, ix: any, iy: any, iz: any)
+	if typeof(ix) ~= "number" or typeof(iy) ~= "number" or typeof(iz) ~= "number" then return end
+	ix, iy, iz = math.floor(ix), math.floor(iy), math.floor(iz)
+	if not Grid.inField(ix, iy, iz) then return end
+	local now = os.clock()
+	if now - (lastDig[player] or 0) < Config.DIG.minInterval then return end
+	lastDig[player] = now
+	local k = Grid.key(ix, iy, iz)
+	local p = parts[k]
+	if not p or air[k] then return end
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root or (root.Position - p.Position).Magnitude > Config.DIG.reach then return end
+	local d = Data.get(player)
+	if not d then return end
+	local layer = Grid.layerAt(iy)
+	if layer.hardness == math.huge then
+		Goals.toast(player, "Bedrock! Nothing can dig through this... yet 🔒")
+		return
+	end
+	local power = Config.SHOVELS[d.shovel].power
+	damage[k] = (damage[k] or 0) + power
+	if damage[k] >= layer.hardness then
+		breakBlock(player, ix, iy, iz)
+	else
+		-- show cracks: the block gets darker with every hit
+		local t = damage[k] / layer.hardness
+		p.Color = (((ix + iy + iz) % 2 == 0) and layer.color or layer.color2):Lerp(Color3.new(0, 0, 0), t * 0.45)
+		if layer.hardness / power > 4 then Goals.toast(player, `{layer.name} is hard! A better shovel digs it faster ⛏️`) end
+	end
+end
+
+local function onLadder(player: Player, ix: any, iy: any, iz: any)
+	if typeof(ix) ~= "number" or typeof(iy) ~= "number" or typeof(iz) ~= "number" then return end
+	ix, iy, iz = math.floor(ix), math.floor(iy), math.floor(iz)
+	if not Grid.inField(ix, iy, iz) or isSolid(ix, iy, iz) then return end
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local pos = Grid.toWorld(ix, iy, iz)
+	if not root or (root.Position - pos).Magnitude > Config.DIG.reach then return end
+	local list = ladders[player] or {}
+	ladders[player] = list
+	for _, l in laddersFolder:GetChildren() do
+		if (l :: BasePart).Position == pos then return end
+	end
+	if #list >= Config.MAX_LADDERS then
+		local oldest = table.remove(list, 1)
+		if oldest then oldest:Destroy() end
+	end
+	local t = Instance.new("TrussPart")
+	t.Anchored = true
+	t.Size = Vector3.new(2, B, 2)
+	t.CFrame = CFrame.new(pos)
+	t.Color = Color3.fromRGB(176, 122, 70)
+	t.Parent = laddersFolder
+	table.insert(list, t)
+end
+
+function Dig.onReset(cb: () -> ())
+	table.insert(resetCallbacks, cb)
+end
+
+function Dig.reset()
+	-- bring everyone in the pit back up first
+	for _, player in Players:GetPlayers() do
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root and root.Position.Y < -1 and math.abs(root.Position.X) < S * B / 2 + 2 and math.abs(root.Position.Z) < S * B / 2 + 2 then
+			root.CFrame = CFrame.new(0, 6, S * B / 2 + 10)
+		end
+	end
+	laddersFolder:ClearAllChildren()
+	table.clear(ladders)
+	build()
+	for _, cb in resetCallbacks do task.spawn(cb) end
+end
+
+local function buildSurroundings()
+	-- walls around the pit so you can't dig out of the field sideways
+	local half, depth = S * B / 2, D * B
+	local wallColor = Color3.fromRGB(120, 84, 52)
+	for _, w in {
+		{ Vector3.new(S * B + 8, depth, 4), Vector3.new(0, -depth / 2, half + 2) },
+		{ Vector3.new(S * B + 8, depth, 4), Vector3.new(0, -depth / 2, -half - 2) },
+		{ Vector3.new(4, depth, S * B), Vector3.new(half + 2, -depth / 2, 0) },
+		{ Vector3.new(4, depth, S * B), Vector3.new(-half - 2, -depth / 2, 0) },
+	} do
+		Models.part({ size = w[1], color = wallColor, cf = CFrame.new(w[2]), collide = true, material = Enum.Material.Ground }, workspace)
+	end
+	-- the ground around the field: an island made of 4 slabs around the pit
+	local outer, gap = 320, half
+	for _, s in {
+		{ Vector3.new(outer, 4, (outer / 2 - gap)), Vector3.new(0, -2, gap + (outer / 2 - gap) / 2) },
+		{ Vector3.new(outer, 4, (outer / 2 - gap)), Vector3.new(0, -2, -gap - (outer / 2 - gap) / 2) },
+		{ Vector3.new((outer / 2 - gap), 4, gap * 2), Vector3.new(gap + (outer / 2 - gap) / 2, -2, 0) },
+		{ Vector3.new((outer / 2 - gap), 4, gap * 2), Vector3.new(-gap - (outer / 2 - gap) / 2, -2, 0) },
+	} do
+		local g = Models.part({ size = s[1], color = Color3.fromRGB(110, 200, 95), cf = CFrame.new(s[2]), collide = true, material = Enum.Material.Grass }, workspace)
+		g.Name = "Ground"
+	end
+	local sign = Models.part({ size = Vector3.new(1, 1, 1), color = Color3.new(1, 1, 1), cf = CFrame.new(0, 14, -half - 4), transparency = 1 }, workspace)
+	Models.label(sign, "⛏️ DIG FOR EGGS ⛏️", Color3.fromRGB(255, 230, 120), 0, 48).Size = UDim2.fromOffset(500, 90)
+end
+
+function Dig.start()
+	buildSurroundings()
+	build()
+	Net.get("Dig").OnServerEvent:Connect(onDig)
+	Net.get("PlaceLadder").OnServerEvent:Connect(onLadder)
+	Players.PlayerRemoving:Connect(function(p)
+		lastDig[p] = nil
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(Config.FIELD_RESET_MINUTES * 60 - 60)
+			Goals.toastAll("⏰ The dig field refills in 1 minute!")
+			task.wait(50)
+			Goals.toastAll("⏰ Field refills in 10 seconds — climb out!")
+			task.wait(10)
+			Dig.reset()
+			Goals.toastAll("✨ Fresh dirt! New eggs are waiting below.")
+		end
+	end)
+end
+
+return Dig

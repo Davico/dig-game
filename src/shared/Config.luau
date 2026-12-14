@@ -1,0 +1,89 @@
+--!strict
+-- All game numbers live here, so balancing never needs a code change.
+
+local Config = {}
+
+Config.BLOCK = 4 -- studs per block
+Config.FIELD = { size = 24, depth = 21 } -- 24x24 columns, 21 layers (the last one is bedrock)
+Config.FIELD_RESET_MINUTES = 15
+Config.DIG = { reach = 18, minInterval = 0.12 }
+Config.MAX_LADDERS = 40
+
+export type Layer = { name: string, from: number, to: number, hardness: number, color: Color3, color2: Color3, material: Enum.Material }
+Config.LAYERS = {
+	{ name = "Grass", from = 0, to = 0, hardness = 1, color = Color3.fromRGB(106, 204, 92), color2 = Color3.fromRGB(86, 180, 74), material = Enum.Material.Grass },
+	{ name = "Dirt", from = 1, to = 9, hardness = 2, color = Color3.fromRGB(171, 116, 66), color2 = Color3.fromRGB(150, 99, 55), material = Enum.Material.Ground },
+	{ name = "Clay", from = 10, to = 19, hardness = 6, color = Color3.fromRGB(214, 120, 80), color2 = Color3.fromRGB(190, 101, 68), material = Enum.Material.Sandstone },
+	{ name = "Bedrock", from = 20, to = 20, hardness = math.huge, color = Color3.fromRGB(70, 70, 82), color2 = Color3.fromRGB(58, 58, 70), material = Enum.Material.Slate },
+} :: { Layer }
+
+export type Shovel = { id: string, name: string, power: number, price: number, color: Color3 }
+Config.SHOVELS = {
+	{ id = "wood", name = "Wooden Shovel", power = 1, price = 0, color = Color3.fromRGB(176, 122, 70) },
+	{ id = "stone", name = "Stone Shovel", power = 2, price = 150, color = Color3.fromRGB(150, 150, 160) },
+	{ id = "iron", name = "Iron Shovel", power = 4, price = 900, color = Color3.fromRGB(215, 220, 230) },
+	{ id = "crystal", name = "Crystal Shovel", power = 8, price = 5000, color = Color3.fromRGB(120, 220, 255) },
+} :: { Shovel }
+
+export type Rarity = { id: string, name: string, weight: number, mult: number, color: Color3 }
+Config.RARITIES = {
+	{ id = "common", name = "Common", weight = 60, mult = 1, color = Color3.fromRGB(220, 220, 220) },
+	{ id = "uncommon", name = "Uncommon", weight = 25, mult = 3, color = Color3.fromRGB(110, 230, 120) },
+	{ id = "rare", name = "Rare", weight = 10, mult = 8, color = Color3.fromRGB(80, 170, 255) },
+	{ id = "epic", name = "Epic", weight = 4, mult = 20, color = Color3.fromRGB(190, 110, 255) },
+	{ id = "legendary", name = "Legendary", weight = 1, mult = 60, color = Color3.fromRGB(255, 200, 60) },
+} :: { Rarity }
+
+export type PetDef = { id: string, name: string, egg: string, rarity: string, body: Color3, accent: Color3, shape: string }
+-- one pet per rarity per egg: the egg decides the pool, the rarity roll decides the pet
+Config.PETS = {
+	{ id = "chick", name = "Chick", egg = "grass", rarity = "common", body = Color3.fromRGB(255, 226, 90), accent = Color3.fromRGB(255, 150, 40), shape = "bird" },
+	{ id = "bunny", name = "Bunny", egg = "grass", rarity = "uncommon", body = Color3.fromRGB(245, 245, 250), accent = Color3.fromRGB(255, 160, 190), shape = "bunny" },
+	{ id = "frog", name = "Frog", egg = "grass", rarity = "rare", body = Color3.fromRGB(90, 200, 90), accent = Color3.fromRGB(255, 255, 255), shape = "frog" },
+	{ id = "fox", name = "Fox", egg = "grass", rarity = "epic", body = Color3.fromRGB(255, 138, 61), accent = Color3.fromRGB(255, 255, 255), shape = "fox" },
+	{ id = "golddeer", name = "Golden Deer", egg = "grass", rarity = "legendary", body = Color3.fromRGB(255, 205, 70), accent = Color3.fromRGB(255, 245, 200), shape = "deer" },
+	{ id = "mole", name = "Mole", egg = "clay", rarity = "common", body = Color3.fromRGB(95, 80, 90), accent = Color3.fromRGB(255, 160, 170), shape = "mole" },
+	{ id = "hedgehog", name = "Hedgehog", egg = "clay", rarity = "uncommon", body = Color3.fromRGB(140, 100, 70), accent = Color3.fromRGB(240, 210, 170), shape = "hedgehog" },
+	{ id = "armadillo", name = "Armadillo", egg = "clay", rarity = "rare", body = Color3.fromRGB(200, 160, 110), accent = Color3.fromRGB(150, 110, 70), shape = "armadillo" },
+	{ id = "owl", name = "Cave Owl", egg = "clay", rarity = "epic", body = Color3.fromRGB(150, 120, 220), accent = Color3.fromRGB(255, 230, 120), shape = "bird" },
+	{ id = "lavadragon", name = "Lava Dragon", egg = "clay", rarity = "legendary", body = Color3.fromRGB(230, 70, 50), accent = Color3.fromRGB(255, 200, 60), shape = "dragon" },
+} :: { PetDef }
+
+export type EggDef = { id: string, name: string, base: number, hatchSeconds: number, color: Color3, spots: Color3 }
+-- base = coins per second of a common pet from this egg (rarity multiplies it)
+Config.EGGS = {
+	grass = { id = "grass", name = "Meadow Egg", base = 1, hatchSeconds = 20, color = Color3.fromRGB(190, 240, 150), spots = Color3.fromRGB(90, 180, 80) },
+	clay = { id = "clay", name = "Cave Egg", base = 6, hatchSeconds = 45, color = Color3.fromRGB(240, 170, 120), spots = Color3.fromRGB(170, 90, 60) },
+} :: { [string]: EggDef }
+
+-- nests are carved into the field: badger nests (freeze when it wakes) and mole gates (repeat the light pattern)
+export type NestDef = { kind: string, egg: string, ix: number, iy: number, iz: number }
+Config.NESTS = {
+	{ kind = "badger", egg = "grass", ix = 4, iy = 4, iz = 4 },
+	{ kind = "badger", egg = "grass", ix = 17, iy = 5, iz = 6 },
+	{ kind = "badger", egg = "grass", ix = 6, iy = 6, iz = 17 },
+	{ kind = "badger", egg = "grass", ix = 16, iy = 4, iz = 17 },
+	{ kind = "mole", egg = "clay", ix = 10, iy = 13, iz = 4 },
+	{ kind = "mole", egg = "clay", ix = 4, iy = 15, iz = 12 },
+	{ kind = "mole", egg = "clay", ix = 17, iy = 14, iz = 15 },
+} :: { NestDef }
+Config.EGG_RESPAWN = 45
+Config.BADGER = { sleepMin = 3.5, sleepMax = 6, warn = 0.8, awakeMin = 1.6, awakeMax = 2.6, moveTolerance = 2.5, push = 70 }
+Config.MOLE = { seqLength = 3, flash = 0.55, open = 25 }
+
+Config.CARRY_SPEED = 12 -- walk speed while carrying an egg (normal 16)
+Config.INCUBATORS = 3
+Config.PLOTS = 8
+Config.PLOT_RADIUS = 92
+
+-- onboarding: what to do next is always on screen
+Config.GOALS = {
+	"Dig down! Click (or tap) blocks with your shovel ⛏️",
+	"Find a hidden egg nest 🥚 (look for the glowing beam)",
+	"Take the egg! FREEZE when the badger opens its eyes 👀",
+	"Bring the egg to your incubator 🏠",
+	"Wait for it... then OPEN your egg! ✨",
+	"Buy a better shovel and dig deeper for Cave Eggs! ⛏️",
+}
+
+return Config
