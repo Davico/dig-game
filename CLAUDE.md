@@ -7,7 +7,7 @@
 Kopaj dole, pronađi skriveno gnezdo, reši zagonetku čuvara, iznesi jaje, izlegni ljubimca koji ti zarađuje.
 
 ## Projekat
-- Roblox igra: Luau `--!strict`, Rojo 7.4 (`default.project.json`), ProfileStore (vendorovan u `src/server/Packages`).
+- Roblox igra: Luau `--!strict`, Rojo 7.8 (`default.project.json`), ProfileStore (vendorovan u `src/server/Packages`).
 - `src/shared/Config.luau` — SVE brojke: slojevi, lopate, retkosti, ljubimci, jaja, gnezda, ciljevi.
 - `src/shared/Grid.luau` — ćelija (ix, iy, iz) ↔ svet. iy = 0 je gornji sloj, raste nadole. Blok = 4 stada.
 - `src/server/Services/` — Data (snimanje), Goals (traka cilja + poruke), Plots (placevi, inkubatori), Dig (polje blokova, lestve, reset na 15 min), Nests (jazavac = „zamrzni se“, krtica = ponovi redosled svetala), Eggs (nošenje, inkubator, otvaranje), Pets (prihod/s), Shop (lopate, alati).
