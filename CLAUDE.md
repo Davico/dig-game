@@ -16,11 +16,13 @@ Kopaj dole, pronađi skriveno gnezdo, reši zagonetku čuvara, iznesi jaje, izle
 
 ## Provera pre commita
 ```
+[ -f globalTypes.d.luau ] || curl -fsSL -o globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau
 rojo sourcemap default.project.json -o sourcemap.json
 luau-lsp analyze --definitions=globalTypes.d.luau --sourcemap=sourcemap.json --ignore="src/server/Packages/**" src
 rojo build default.project.json -o dig-game.rbxl
 ```
 Nula grešaka. Igru proveri u Studiju (Play).
+- `globalTypes.d.luau` (Roblox tipovi) nije u repou (`.gitignore`); prva linija ga skine ako fali. Bez njega luau-lsp prijavi ~2000 lažnih grešaka („Unknown global 'task'“) a ipak izađe sa kodom 0 — uvek pogledaj izlaz, ne samo exit kod.
 
 ## Pravila dizajna
 - Deci uvek mora biti jasno ŠTA da rade (traka cilja + svetleći stub iznad gnezda). KAKO da prođu čuvara otkrivaju sami.
