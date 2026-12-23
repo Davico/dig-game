@@ -130,6 +130,40 @@ function Hud.start(): ScreenGui
 		c.Changed:Connect(update)
 	end)
 
+	-- Home: back to your plot. Locked while carrying an egg (the server checks too and explains why).
+	local HOME_COOLDOWN = 3
+	local home = Instance.new("TextButton")
+	home.Name = "Home"
+	home.Font = FONT
+	home.TextColor3 = Color3.new(1, 1, 1)
+	home.TextStrokeTransparency = 0.3
+	home.TextScaled = true
+	home.AutoButtonColor = true
+	home.Parent = gui
+	corner(home, 16)
+	stroke(home, 3)
+	local homePad = Instance.new("UIPadding")
+	homePad.PaddingTop, homePad.PaddingBottom = UDim.new(0, 6), UDim.new(0, 6)
+	homePad.Parent = home
+	local homeReadyAt = 0
+	local function drawHome()
+		local locked = player:GetAttribute("Carrying") ~= nil
+		local cooling = os.clock() < homeReadyAt
+		home.Text = if locked then "🔒 Home" else "🏠 Home"
+		home.BackgroundColor3 = if locked then Color3.fromRGB(130, 130, 130) else Color3.fromRGB(90, 170, 255)
+		home.BackgroundTransparency = if cooling then 0.55 else 0.05
+	end
+	home.Activated:Connect(function()
+		if os.clock() < homeReadyAt then return end
+		Net.get("Home"):FireServer()
+		if player:GetAttribute("Carrying") ~= nil then return end -- the server answers with a toast
+		homeReadyAt = os.clock() + HOME_COOLDOWN
+		drawHome()
+		task.delay(HOME_COOLDOWN, drawHome)
+	end)
+	player:GetAttributeChangedSignal("Carrying"):Connect(drawHome)
+	drawHome()
+
 	-- toasts, right under the goal bar
 	local toastList = Instance.new("Frame")
 	toastList.BackgroundTransparency = 1
@@ -148,6 +182,10 @@ function Hud.start(): ScreenGui
 		sizes = s
 		Layout.place(coinBox, s.coins)
 		maxText(coinText, s.coinText)
+		Layout.place(home, s.home)
+		local homeCap = home:FindFirstChildOfClass("UITextSizeConstraint") or Instance.new("UITextSizeConstraint")
+		homeCap.MaxTextSize = s.homeText
+		homeCap.Parent = home
 		if goal.Visible then
 			TweenService:Create(goal, TweenInfo.new(0.25), { Position = UDim2.fromOffset(s.goal.x, s.goal.y), Size = UDim2.fromOffset(s.goal.w, s.goal.h) }):Play()
 		else

@@ -3,6 +3,8 @@
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
+local Net = require(Shared.Net)
+local Goals = require(script.Parent.Goals)
 local Models = require(script.Parent.Models)
 
 export type Plot = {
@@ -70,7 +72,13 @@ function Plots.isOnPlot(plot: Plot, pos: Vector3): boolean
 	return math.abs(lp.X) < PLOT_SIZE / 2 + 2 and math.abs(lp.Z) < PLOT_SIZE / 2 + 2 and lp.Y > -4 and lp.Y < 20
 end
 
-local function spawnAt(player: Player, plot: Plot)
+local HOME_COOLDOWN = 3
+local lastHome: { [Player]: number } = {}
+
+-- put the player on their own plot (spawning, and the Home button)
+function Plots.sendHome(player: Player)
+	local plot = byPlayer[player]
+	if not plot then return end
 	local char = player.Character
 	local root = char and char:WaitForChild("HumanoidRootPart", 5) :: BasePart?
 	if char and root then
@@ -78,6 +86,18 @@ local function spawnAt(player: Player, plot: Plot)
 		if char:GetScale() > 0.75 then char:ScaleTo(0.7) end
 		root.CFrame = plot.cf * CFrame.new(0, 4, -4)
 	end
+end
+
+local function onHome(player: Player)
+	-- the egg must be walked home: that is the whole trip (Eggs sets this attribute on the server)
+	if player:GetAttribute("Carrying") ~= nil then
+		Goals.toast(player, "Walk the egg home! 🥚🚶", Color3.fromRGB(255, 220, 120))
+		return
+	end
+	local now = os.clock()
+	if now - (lastHome[player] or 0) < HOME_COOLDOWN then return end
+	lastHome[player] = now
+	Plots.sendHome(player)
 end
 
 function Plots.start()
@@ -94,17 +114,15 @@ function Plots.start()
 		end
 		player.CharacterAdded:Connect(function()
 			task.wait(0.2)
-			local plot = byPlayer[player]
-			if plot then spawnAt(player, plot) end
+			Plots.sendHome(player)
 		end)
-		if player.Character then
-			local plot = byPlayer[player]
-			if plot then spawnAt(player, plot) end
-		end
+		if player.Character then Plots.sendHome(player) end
 	end
 	for _, p in Players:GetPlayers() do task.spawn(onPlayer, p) end
 	Players.PlayerAdded:Connect(onPlayer)
+	Net.get("Home").OnServerEvent:Connect(onHome)
 	Players.PlayerRemoving:Connect(function(player)
+		lastHome[player] = nil
 		local p = byPlayer[player]
 		if p then
 			p.owner = nil
