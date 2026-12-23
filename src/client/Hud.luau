@@ -3,6 +3,7 @@
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local Shared = game:GetService("ReplicatedStorage").Shared
+local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 
 local player = Players.LocalPlayer
@@ -59,8 +60,10 @@ function Hud.start(): ScreenGui
 	cap.MaxTextSize = 28
 	cap.Parent = goalText
 
-	Net.get("Goal").OnClientEvent:Connect(function(_n: number, text: string)
-		if text == "" then
+	local function showGoal()
+		local n = player:GetAttribute("Goal") :: number?
+		local text = n and Config.GOALS[n]
+		if not text then
 			goal.Visible = false
 			return
 		end
@@ -68,7 +71,9 @@ function Hud.start(): ScreenGui
 		goal.Visible = true
 		goal.Size = UDim2.new(0.68, 0, 0, 62)
 		TweenService:Create(goal, TweenInfo.new(0.5, Enum.EasingStyle.Back), { Size = UDim2.new(0.62, 0, 0, 54) }):Play()
-	end)
+	end
+	player:GetAttributeChangedSignal("Goal"):Connect(showGoal)
+	showGoal()
 
 	-- coins
 	local coinBox = Instance.new("Frame")

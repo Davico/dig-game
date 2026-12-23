@@ -3,7 +3,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local NAMES = { "Dig", "PlaceLadder", "Goal", "Reveal", "Toast", "Hover" }
+local NAMES = { "Dig", "PlaceLadder", "Reveal", "Toast", "Hover" }
 
 local Net = {}
 local folder: Folder
