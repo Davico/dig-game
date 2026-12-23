@@ -1,0 +1,49 @@
+-- Shared test helpers. tests/run.sh builds one script per spec:
+--   local SRC = [[<the module under test>]]  ..  this file  ..  the spec
+-- Roblox is not here, so specs stub what the module needs and load it with load(env).
+
+local fails = 0
+
+local function case(name: string, f: () -> ())
+	local ok, err = pcall(f)
+	if ok then
+		print("  PASS " .. name)
+	else
+		fails += 1
+		print("  FAIL " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function eq(actual: any, expected: any, what: string)
+	if actual ~= expected then error(`{what}: expected {tostring(expected)}, got {tostring(actual)}`, 2) end
+end
+
+-- call last in every spec: a failing spec makes the luau process exit with an error
+local function finish()
+	if fails > 0 then error(`{fails} test(s) failed`, 0) end
+end
+
+-- run the module under test with these globals (game, script, require, Vector2, ...) on top of the normal ones
+local function load(env: { [string]: any }): any
+	local fn = assert(loadstring(SRC))
+	setfenv(fn, setmetatable(env, { __index = getfenv() }))
+	return fn()
+end
+
+-- minimal Vector2 / Vector3 stand-ins
+local Vec = {}
+local function vec(x: number, y: number, z: number?): any
+	return setmetatable({ X = x, Y = y, Z = z or 0 }, Vec)
+end
+Vec.__index = function(v, k)
+	if k == "Magnitude" then return math.sqrt(v.X ^ 2 + v.Y ^ 2 + v.Z ^ 2) end
+	return nil
+end
+Vec.__add = function(a, b) return vec(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end
+Vec.__sub = function(a, b) return vec(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end
+Vec.__eq = function(a, b) return a.X == b.X and a.Y == b.Y and a.Z == b.Z end
+Vec.__tostring = function(v) return `({v.X}, {v.Y}, {v.Z})` end
+local function v2(x: number, y: number): any return vec(x, y, 0) end
+local function v3(x: number, y: number, z: number): any return vec(x, y, z) end
+local Vector2 = { new = v2, zero = v2(0, 0) }
+local Vector3 = { new = v3, zero = v3(0, 0, 0) }

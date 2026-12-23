@@ -11,7 +11,9 @@ Kopaj dole, pronađi skriveno gnezdo, reši zagonetku čuvara, iznesi jaje, izle
 - `src/shared/Config.luau` — SVE brojke: slojevi, lopate, retkosti, ljubimci, jaja, gnezda, ciljevi.
 - `src/shared/Grid.luau` — ćelija (ix, iy, iz) ↔ svet. iy = 0 je gornji sloj, raste nadole. Blok = 4 stada.
 - `src/server/Services/` — Data (snimanje), Goals (traka cilja + poruke), Plots (placevi, inkubatori), Dig (polje blokova, lestve, reset na 15 min), Nests (jazavac = „zamrzni se“, krtica = ponovi redosled svetala), Eggs (nošenje, inkubator, otvaranje), Pets (prihod/s), Shop (lopate, alati).
-- `src/client/` — Digger (drži klik = kopaj, lestve), Hud (cilj, novčići, poruke), Reveal (otvaranje jajeta).
+- `src/client/` — Digger (drži klik = kopaj, lestve; dodir preko TouchGesture), Hud (cilj, novčići, Home, poruke; raspored u Layout), PlayerList (naša lista igrača), Guide (strelica do cilja; meta u GuideTarget), Reveal (otvaranje jajeta).
+- `src/server/Services/Dev.luau` — dev komanda u chatu `/resetme` (vraća igrača na početak). Radi u Studiju i za vlasnika igre (`game.CreatorId`).
+- `tests/` — testovi čiste logike u Luau CLI-ju, bez Roblox-a (`*.spec.luau` + `lib.luau`; prva linija spec-a `-- source: <modul>`).
 - Server je autoritativan: klijent šalje samo „kopaj ćeliju X“ / „lestve u ćeliju X“, server proverava domet i tempo.
 
 ## Provera pre commita
@@ -19,9 +21,11 @@ Kopaj dole, pronađi skriveno gnezdo, reši zagonetku čuvara, iznesi jaje, izle
 [ -f globalTypes.d.luau ] || curl -fsSL -o globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau
 rojo sourcemap default.project.json -o sourcemap.json
 luau-lsp analyze --definitions=globalTypes.d.luau --sourcemap=sourcemap.json --ignore="src/server/Packages/**" src
+tests/run.sh
 rojo build default.project.json -o dig-game.rbxl
 ```
-Nula grešaka. Igru proveri u Studiju (Play).
+Nula grešaka i `ALL TESTS PASSED`. Igru proveri u Studiju (Play).
+- `tests/run.sh` koristi `luau` iz `rokit.toml` (`rokit install`). Testovi stubuju Roblox servise, pa pokrivaju logiku (ciljevi, dodir, raspored, strelica, reset), ali ne i ponašanje engine-a. To se i dalje proverava u Studiju.
 - `globalTypes.d.luau` (Roblox tipovi) nije u repou (`.gitignore`); prva linija ga skine ako fali. Bez njega luau-lsp prijavi ~2000 lažnih grešaka („Unknown global 'task'“) a ipak izađe sa kodom 0 — uvek pogledaj izlaz, ne samo exit kod.
 
 ## Pravila dizajna
