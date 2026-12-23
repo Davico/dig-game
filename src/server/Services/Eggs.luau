@@ -128,6 +128,9 @@ refreshIncubator = function(player: Player, slot: number)
 		local g = Models.label(spot.dome, "", Color3.new(1, 1, 1), 4, 30)
 		view.label = g:FindFirstChild("Text") :: TextLabel
 	end
+	-- the client's goal arrow reads these
+	spot.dome:SetAttribute("HasEgg", inc ~= nil)
+	spot.dome:SetAttribute("Ready", false)
 	if not inc then
 		if view.prompt then view.prompt.Enabled = false end
 		(view.label :: TextLabel).Text = "🥚 empty"
@@ -216,7 +219,8 @@ function Eggs.start()
 			end
 			for player, views in incubatorViews do
 				local d = Data.get(player)
-				if d then
+				local plot = Plots.get(player)
+				if d and plot then
 					for slot, v in views do
 						local inc = d.incubators[tostring(slot)]
 						if inc and v.label and v.prompt then
@@ -228,6 +232,7 @@ function Eggs.start()
 								v.label.Text = "✨ READY! ✨"
 								v.prompt.Enabled = true
 							end
+							plot.incubators[slot].dome:SetAttribute("Ready", left <= 0)
 						end
 					end
 				end

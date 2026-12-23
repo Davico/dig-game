@@ -155,6 +155,11 @@ local function show(gui: ScreenGui, petName: string, rarityName: string, color: 
 	task.delay(5, close)
 end
 
+-- true while the egg-opening screen is up
+function Reveal.isBusy(): boolean
+	return busy
+end
+
 function Reveal.start(gui: ScreenGui)
 	local queue = {}
 	Net.get("Reveal").OnClientEvent:Connect(function(...)

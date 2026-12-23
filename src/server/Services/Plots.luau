@@ -47,6 +47,7 @@ local function buildPlot(i: number): Plot
 	for k = 1, Config.INCUBATORS do
 		local at = cf * CFrame.new((k - 2) * 9, 1, -12)
 		local base, dome = Models.incubator(at, folder)
+		dome.Name = `Incubator{k}` -- the client's goal arrow finds incubators by name
 		table.insert(incubators, { base = base :: BasePart, dome = dome :: BasePart, at = at })
 	end
 	local petSpots = {}
@@ -107,6 +108,7 @@ function Plots.start()
 			if p.owner == nil then
 				p.owner = player
 				byPlayer[player] = p
+				p.folder:SetAttribute("OwnerId", player.UserId) -- the client finds its own plot by this
 				local t = p.sign:FindFirstChild("Text") :: TextLabel
 				t.Text = `🏠 {player.DisplayName}'s Plot`
 				break
@@ -127,6 +129,7 @@ function Plots.start()
 		if p then
 			p.owner = nil
 			byPlayer[player] = nil
+			p.folder:SetAttribute("OwnerId", nil)
 			local t = p.sign:FindFirstChild("Text") :: TextLabel
 			t.Text = "Free plot"
 		end
