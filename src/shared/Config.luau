@@ -8,6 +8,10 @@ Config.FIELD = { size = 24, depth = 21 } -- 24x24 columns, 21 layers (the last o
 Config.FIELD_RESET_MINUTES = 15
 Config.DIG = { reach = 18, minInterval = 0.12 }
 Config.MAX_LADDERS = 40
+-- touch: a still finger digs, a moving finger turns the camera (pixels, seconds)
+--   tapMax: shorter = one shovel hit, longer = keep digging; ladderTapMax: a ladder is placed on a tap this short
+--   slop: how far a finger may slide before digging starts; digSlop: once digging
+Config.TOUCH = { slop = 14, digSlop = 40, tapMax = 0.15, ladderTapMax = 0.35 }
 
 export type Layer = { name: string, from: number, to: number, hardness: number, color: Color3, color2: Color3, material: Enum.Material }
 Config.LAYERS = {
