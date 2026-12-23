@@ -174,6 +174,12 @@ local function placeEgg(player: Player)
 	Goals.toast(player, "Your incubators are full! Open an egg first 🥚")
 end
 
+-- after a save reset: drop a carried egg (it goes back to its nest) and empty the incubators on the plot
+function Eggs.reset(player: Player)
+	dropCarry(player)
+	for slot = 1, Config.INCUBATORS do refreshIncubator(player, slot) end
+end
+
 function Eggs.start()
 	Nests.onTake(take)
 	Nests.onCaught(function(player, _n)

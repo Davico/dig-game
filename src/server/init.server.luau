@@ -9,6 +9,7 @@ local Nests = require(Services.Nests)
 local Pets = require(Services.Pets)
 local Eggs = require(Services.Eggs)
 local Shop = require(Services.Shop)
+local Dev = require(Services.Dev)
 
 Plots.start()
 Nests.reserveChambers() -- before the field is built
@@ -17,5 +18,6 @@ Nests.start()
 Pets.start()
 Eggs.start()
 Shop.start()
+Dev.start()
 Goals.start()
 Data.start() -- last: loading players fires the onLoaded callbacks above

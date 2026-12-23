@@ -57,6 +57,20 @@ function Data.addCoins(player: Player, n: number)
 	if c then c.Value = math.floor(d.coins) end
 end
 
+-- back to a brand new save (the /resetme dev command); callers refresh the world around it
+function Data.reset(player: Player)
+	local d = Data.get(player)
+	if not d then return end
+	local fresh: any = table.clone(TEMPLATE)
+	for k, v in fresh do
+		(d :: any)[k] = if type(v) == "table" then table.clone(v) else v
+	end
+	local ls = player:FindFirstChild("leaderstats")
+	local coins = ls and ls:FindFirstChild("Coins") :: IntValue?
+	if coins then coins.Value = math.floor(d.coins) end
+	Data.refreshPets(player)
+end
+
 function Data.refreshPets(player: Player)
 	local d = Data.get(player)
 	local ls = player:FindFirstChild("leaderstats")

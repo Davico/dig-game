@@ -110,6 +110,12 @@ local function setupShop(player: Player)
 	end)
 end
 
+-- after a save reset: the wooden shovel again, and the shop sells the next one
+function Shop.refresh(player: Player)
+	setupShop(player)
+	giveTools(player)
+end
+
 function Shop.start()
 	Data.onLoaded(function(player)
 		task.wait(0.5)
