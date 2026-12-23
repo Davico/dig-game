@@ -14,7 +14,7 @@ local B = Config.BLOCK
 local Nests = {}
 
 export type Nest = {
-	index: number, def: Config.NestDef, center: Vector3, floorY: number,
+	index: number, def: Config.NestDef, center: Vector3, floorY: number, folder: Folder,
 	egg: Model, prompt: ProximityPrompt, present: boolean, respawnAt: number,
 	open: boolean, -- for mole gates: the cage is open
 	cage: { BasePart }, pads: { BasePart }, label: TextLabel,
@@ -39,24 +39,28 @@ local function chamberCells(d: Config.NestDef): { Vector3 }
 	return list
 end
 
+-- the chamber (3x3 cells, 2 high) plus a small margin; a tunnel behind a full wall is always outside
+local function isInside(n: Nest, pos: Vector3): boolean
+	local d = pos - n.center
+	return math.abs(d.X) < B * 1.5 + 1.5 and math.abs(d.Z) < B * 1.5 + 1.5 and pos.Y > n.floorY - 2 and pos.Y < n.floorY + B * 2 + 2
+end
+
+local function rootOf(player: Player): BasePart?
+	local char = player.Character
+	return char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+
 local function playersInside(n: Nest): { Player }
 	local list = {}
 	for _, p in Players:GetPlayers() do
-		local char = p.Character
-		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if root then
-			local d = root.Position - n.center
-			if math.abs(d.X) < B * 1.5 + 1.5 and math.abs(d.Z) < B * 1.5 + 1.5 and root.Position.Y > n.floorY - 2 and root.Position.Y < n.floorY + B * 2 + 2 then
-				table.insert(list, p)
-			end
-		end
+		local root = rootOf(p)
+		if root and isInside(n, root.Position) then table.insert(list, p) end
 	end
 	return list
 end
 
 local function bonk(player: Player, from: Vector3, n: Nest, msg: string)
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local root = rootOf(player)
 	if not root then return end
 	local away = (root.Position - from) * Vector3.new(1, 0, 1)
 	away = if away.Magnitude > 0.1 then away.Unit else Vector3.new(1, 0, 0)
@@ -67,6 +71,7 @@ end
 
 function Nests.setEggVisible(n: Nest, on: boolean)
 	n.present = on
+	n.folder:SetAttribute("HasEgg", on)
 	for _, p in n.egg:GetDescendants() do
 		if p:IsA("BasePart") then p.Transparency = on and 0 or 1 end
 	end
@@ -210,8 +215,11 @@ local function buildNest(i: number, d: Config.NestDef): Nest
 	prompt.ObjectText = Config.EGGS[d.egg].name
 	prompt.HoldDuration = 0.25
 	prompt.MaxActivationDistance = 9
-	prompt.RequiresLineOfSight = false
-	prompt.Parent = egg.PrimaryPart
+	-- line of sight from the camera: a wall or the chamber floor hides the prompt (nest parts don't block, see below)
+	prompt.RequiresLineOfSight = true
+	local promptAt = Instance.new("Attachment")
+	promptAt.Parent = egg.PrimaryPart
+	prompt.Parent = promptAt
 	-- a light beam up to the surface shows where the nest is
 	local beam = Models.part({ size = Vector3.new(1.2, 90, 1.2), color = Config.EGGS[d.egg].color, cf = at * CFrame.new(0, 45, 0), material = Enum.Material.Neon, transparency = 0.7 }, fx)
 	beam.CanQuery, beam.CanTouch = false, false
@@ -219,7 +227,7 @@ local function buildNest(i: number, d: Config.NestDef): Nest
 	labelPart.CanQuery = false
 	local gui = Models.label(labelPart, "", Color3.new(1, 1, 1), 0, 24)
 	gui.MaxDistance = 40
-	local n: Nest = { index = i, def = d, center = center, floorY = floorY, egg = egg, prompt = prompt, present = true, respawnAt = 0, open = d.kind ~= "mole", cage = {}, pads = {}, label = gui:FindFirstChild("Text") :: TextLabel }
+	local n: Nest = { index = i, def = d, center = center, floorY = floorY, folder = folder, egg = egg, prompt = prompt, present = true, respawnAt = 0, open = d.kind ~= "mole", cage = {}, pads = {}, label = gui:FindFirstChild("Text") :: TextLabel }
 	if d.kind == "badger" then
 		local badger, lids, eyes = Models.badger(at * CFrame.new(3.6, 1.5, 3.6) * CFrame.Angles(0, math.rad(45), 0))
 		badger.Parent = folder
@@ -239,6 +247,11 @@ local function buildNest(i: number, d: Config.NestDef): Nest
 		mole.Parent = folder
 		task.spawn(runMoleGate, n, mole)
 	end
+	-- nest props never block the prompt's line of sight (CanQuery is ignored while a part collides, e.g. a closed cage)
+	for _, p in folder:GetDescendants() do
+		if p:IsA("BasePart") then p.CanQuery = false end
+	end
+	folder:SetAttribute("HasEgg", true)
 	return n
 end
 
@@ -253,6 +266,11 @@ function Nests.start()
 		table.insert(nests, n)
 		n.prompt.Triggered:Connect(function(player)
 			if not n.present then return end
+			local root = rootOf(player)
+			if not root or not isInside(n, root.Position) then
+				Goals.toast(player, "Go inside the nest to take the egg! 🕳️")
+				return
+			end
 			takeHandler(player, n)
 		end)
 	end
