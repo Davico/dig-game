@@ -8,12 +8,16 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
 local Grid = require(Shared.Grid)
 local Net = require(Shared.Net)
+local DigMath = require(Shared.DigMath)
 local TouchGesture = require(script.Parent.TouchGesture)
+local DigFx = require(script.Parent.DigFx)
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 local Digger = {}
 local DIG_GAP = Config.DIG.minInterval + 0.02 -- a little slower than the server allows, so no hit is dropped
+local CONFIRM_WAIT = 0.6 -- a block we predicted broken comes back if the server has not removed it by then
+local SHRINK = 0.85
 
 local blocks = workspace:WaitForChild("Blocks")
 local ladders = workspace:WaitForChild("Ladders")
@@ -21,6 +25,10 @@ local fx = workspace:WaitForChild("FX")
 
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Include
+
+-- our own prediction per block: total damage we expect, and blocks we already showed breaking
+local predicted: { [BasePart]: number } = {}
+local breaking: { [BasePart]: boolean } = {}
 
 local function equipped(): string?
 	local char = player.Character
@@ -32,6 +40,57 @@ local function cast(screen: Vector2): RaycastResult?
 	local ray = camera:ScreenPointToRay(screen.X, screen.Y)
 	params.FilterDescendantsInstances = { blocks, ladders }
 	return workspace:Raycast(ray.Origin, ray.Direction * 200, params)
+end
+
+local function shovelPower(): number
+	local char = player.Character
+	local tool = char and char:FindFirstChildOfClass("Tool")
+	local level = tool and tool:GetAttribute("Level") :: number?
+	local def = Config.SHOVELS[level or 1]
+	return if def then def.power else 1
+end
+
+local function rootPos(): Vector3?
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return root and root.Position
+end
+
+-- the effect starts on the hit, without waiting for the server
+local function predictHit(part: BasePart)
+	local iy = part:GetAttribute("iy") :: number
+	local hardness = Grid.layerAt(iy).hardness
+	local server = (part:GetAttribute("Damage") :: number?) or 0
+	local damage, stage, broke = DigMath.predict(server, predicted[part] or 0, shovelPower(), hardness)
+	predicted[part] = damage
+	if not broke then
+		DigFx.hit(part, stage, rootPos())
+		return
+	end
+	-- show it breaking now; the block only shrinks (behind it the server has not revealed blocks yet)
+	breaking[part] = true
+	DigFx.broke(part:GetAttribute("ix") :: number, iy, part:GetAttribute("iz") :: number, true)
+	DigFx.cracks(part, 0)
+	local size = part.Size
+	part.Size = size * SHRINK
+	task.delay(CONFIRM_WAIT, function()
+		if not part.Parent then return end
+		-- the server said no (out of reach, too fast): back to what it knows
+		part.Size = size
+		breaking[part] = nil
+		local known = (part:GetAttribute("Damage") :: number?) or 0
+		predicted[part] = known
+		DigFx.cracks(part, DigMath.stage(known, hardness))
+	end)
+end
+
+-- cracks on the block we aim at, also from damage someone else did
+local function showKnownCracks(part: BasePart)
+	if breaking[part] then return end
+	local iy = part:GetAttribute("iy") :: number?
+	if not iy then return end
+	local known = math.max((part:GetAttribute("Damage") :: number?) or 0, predicted[part] or 0)
+	if known > 0 then DigFx.cracks(part, DigMath.stage(known, Grid.layerAt(iy).hardness)) end
 end
 
 local function inReach(pos: Vector3): boolean
@@ -56,6 +115,22 @@ local function ladderCell(hit: RaycastResult): (number?, number?, number?)
 end
 
 function Digger.start()
+	DigFx.start()
+	blocks.ChildRemoved:Connect(function(c: Instance)
+		if c:IsA("BasePart") then
+			predicted[c] = nil
+			breaking[c] = nil
+		end
+	end)
+	-- everyone else's hits
+	Net.unreliable("DigFx").OnClientEvent:Connect(function(ix: number, iy: number, iz: number, stage: number, broke: boolean)
+		if broke then
+			DigFx.broke(ix, iy, iz, false)
+			return
+		end
+		local part = DigFx.blockAt(ix, iy, iz)
+		if part then DigFx.hit(part, stage, camera.CFrame.Position) end -- cubes fly out of the side we see
+	end)
 	local box = Instance.new("SelectionBox")
 	box.LineThickness = 0.08
 	box.SurfaceTransparency = 0.85
@@ -84,8 +159,10 @@ function Digger.start()
 	end
 
 	local function sendDig(part: BasePart)
+		if breaking[part] then return end -- already shown breaking: wait for the server
 		lastDig = os.clock()
 		Net.get("Dig"):FireServer(part:GetAttribute("ix"), part:GetAttribute("iy"), part:GetAttribute("iz"))
+		predictHit(part)
 	end
 
 	-- one shovel hit from a tap; quick taps wait for the dig cooldown instead of getting lost
@@ -168,6 +245,7 @@ function Digger.start()
 			local ok = inReach(part.Position)
 			box.Adornee = part
 			box.Color3 = ok and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(255, 90, 90)
+			showKnownCracks(part :: BasePart)
 			if holding and ok and os.clock() - lastDig >= DIG_GAP then sendDig(part) end
 		elseif kind == "Ladder" then
 			local ix, iy, iz = ladderCell(hit)

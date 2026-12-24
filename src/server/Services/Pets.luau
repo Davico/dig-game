@@ -79,6 +79,8 @@ function Pets.start()
 					local sum = 0
 					for _, p in d.pets do sum += Pets.rate(p.id, p.rarity) end
 					if sum > 0 then Data.addCoins(player, sum) end
+					-- the HUD shows "+N/s" from this; no pop-up or sound every second
+					if player:GetAttribute("Income") ~= sum then player:SetAttribute("Income", sum) end
 				end
 			end
 		end

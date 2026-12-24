@@ -1,9 +1,11 @@
 --!strict
--- One place for every RemoteEvent name. The server creates them, the client waits for them.
+-- One place for every remote name. The server creates them, the client waits for them.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local NAMES = { "Dig", "PlaceLadder", "Reveal", "Toast", "Hover", "Home" }
+-- effects only: losing one now and then is fine, and they never wait behind other messages
+local UNRELIABLE = { "DigFx" }
 
 local Net = {}
 local folder: Folder
@@ -16,6 +18,11 @@ if RunService:IsServer() then
 		r.Name = n
 		r.Parent = folder
 	end
+	for _, n in UNRELIABLE do
+		local r = Instance.new("UnreliableRemoteEvent")
+		r.Name = n
+		r.Parent = folder
+	end
 	folder.Parent = ReplicatedStorage
 else
 	folder = ReplicatedStorage:WaitForChild("Net") :: Folder
@@ -23,6 +30,10 @@ end
 
 function Net.get(name: string): RemoteEvent
 	return folder:WaitForChild(name) :: RemoteEvent
+end
+
+function Net.unreliable(name: string): UnreliableRemoteEvent
+	return folder:WaitForChild(name) :: UnreliableRemoteEvent
 end
 
 return Net

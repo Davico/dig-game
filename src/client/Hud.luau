@@ -108,27 +108,25 @@ function Hud.start(): ScreenGui
 	task.spawn(function()
 		local ls = player:WaitForChild("leaderstats")
 		local c = ls:WaitForChild("Coins") :: IntValue
-		local last = c.Value
+		-- no "+n" here: digging shows "+N" over the block, and pet income must not pop up every second
 		local function update()
 			coinText.Text = "💰 " .. tostring(c.Value)
-			local diff = c.Value - last
-			last = c.Value
-			if diff > 0 then
-				-- a small "+n" that floats up and fades just under the coin box
-				local pop = label(gui, "+" .. diff, 22, Color3.fromRGB(255, 230, 120))
-				local at = coinBox.AbsolutePosition - gui.AbsolutePosition
-				local size = coinBox.AbsoluteSize
-				pop.AnchorPoint = Vector2.new(1, 0)
-				pop.Size = UDim2.fromOffset(80, 26)
-				pop.Position = UDim2.fromOffset(at.X + size.X, at.Y + size.Y)
-				pop.TextXAlignment = Enum.TextXAlignment.Right
-				TweenService:Create(pop, TweenInfo.new(0.9), { Position = UDim2.fromOffset(at.X + size.X, at.Y + size.Y - 20), TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
-				task.delay(1, pop.Destroy, pop)
-			end
 		end
 		update()
 		c.Changed:Connect(update)
 	end)
+
+	-- pet income, quietly under the coins; hidden while there is none
+	local incomeText = label(gui, "", 18, Color3.fromRGB(255, 235, 150))
+	incomeText.TextScaled = true
+	incomeText.Visible = false
+	local function showIncome()
+		local n = (player:GetAttribute("Income") :: number?) or 0
+		incomeText.Visible = n > 0
+		incomeText.Text = `+{math.floor(n)}/s`
+	end
+	player:GetAttributeChangedSignal("Income"):Connect(showIncome)
+	showIncome()
 
 	-- Home: back to your plot. Locked while carrying an egg (the server checks too and explains why).
 	local HOME_COOLDOWN = 3
@@ -182,6 +180,8 @@ function Hud.start(): ScreenGui
 		sizes = s
 		Layout.place(coinBox, s.coins)
 		maxText(coinText, s.coinText)
+		Layout.place(incomeText, s.income)
+		maxText(incomeText, s.incomeText)
 		Layout.place(home, s.home)
 		local homeCap = home:FindFirstChildOfClass("UITextSizeConstraint") or Instance.new("UITextSizeConstraint")
 		homeCap.MaxTextSize = s.homeText

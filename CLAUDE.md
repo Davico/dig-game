@@ -10,8 +10,9 @@ Kopaj dole, pronađi skriveno gnezdo, reši zagonetku čuvara, iznesi jaje, izle
 - Roblox igra: Luau `--!strict`, Rojo 7.8 (`default.project.json`), ProfileStore (vendorovan u `src/server/Packages`).
 - `src/shared/Config.luau` — SVE brojke: slojevi, lopate, retkosti, ljubimci, jaja, gnezda, ciljevi.
 - `src/shared/Grid.luau` — ćelija (ix, iy, iz) ↔ svet. iy = 0 je gornji sloj, raste nadole. Blok = 4 stada.
+- `src/shared/DigMath.luau` (stepen pukotina, predikcija udarca, novčići po sloju) i `TokenBucket.luau` (tempo kopanja sa naletom) — isti kod na serveru i klijentu.
 - `src/server/Services/` — Data (snimanje), Goals (traka cilja + poruke), Plots (placevi, inkubatori), Dig (polje blokova, lestve, reset na 15 min), Nests (jazavac = „zamrzni se“, krtica = ponovi redosled svetala), Eggs (nošenje, inkubator, otvaranje), Pets (prihod/s), Shop (lopate, alati).
-- `src/client/` — Digger (drži klik = kopaj, lestve; dodir preko TouchGesture), Hud (cilj, novčići, Home, poruke; raspored u Layout), PlayerList (naša lista igrača), Guide (strelica do cilja; meta u GuideTarget), Reveal (otvaranje jajeta).
+- `src/client/` — Digger (drži klik = kopaj, lestve; dodir preko TouchGesture; efekat udarca odmah, pre servera), DigFx (pukotine, kockice, podrhtavanje, „+N“; sve iz Pool-a), Hud (cilj, novčići, Home, poruke; raspored u Layout), PlayerList (naša lista igrača), Guide (strelica do cilja; meta u GuideTarget), Reveal (otvaranje jajeta).
 - `src/server/Services/Dev.luau` — dev komanda u chatu `/resetme` (vraća igrača na početak). Radi u Studiju i za vlasnika igre (`game.CreatorId`).
 - `tests/` — testovi čiste logike u Luau CLI-ju, bez Roblox-a (`*.spec.luau` + `lib.luau`; prva linija spec-a `-- source: <modul>`).
 - Server je autoritativan: klijent šalje samo „kopaj ćeliju X“ / „lestve u ćeliju X“, server proverava domet i tempo.

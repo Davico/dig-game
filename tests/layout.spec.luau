@@ -23,6 +23,7 @@ for _, sc in screens do
 			local s = L.compute(v2(w, h), phone, open)
 			local rects = {
 				coins = s.coins,
+				income = s.income,
 				home = s.home,
 				goal = s.goal,
 				toasts = s.toasts,

@@ -6,6 +6,8 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
 local Grid = require(Shared.Grid)
 local Net = require(Shared.Net)
+local DigMath = require(Shared.DigMath)
+local TokenBucket = require(Shared.TokenBucket)
 local Data = require(script.Parent.Data)
 local Goals = require(script.Parent.Goals)
 local Models = require(script.Parent.Models)
@@ -18,9 +20,11 @@ local air: { [number]: boolean } = {}
 local damage: { [number]: number } = {}
 local parts: { [number]: BasePart } = {}
 local ladders: { [Player]: { BasePart } } = {}
-local lastDig: { [Player]: number } = {}
+local digRate: { [Player]: TokenBucket.Bucket } = {}
 local reserved: { [number]: boolean } = {} -- chamber cells (nests): stay air on every reset
 local resetCallbacks: { () -> () } = {}
+
+local digFx = Net.unreliable("DigFx")
 
 local blocksFolder = Instance.new("Folder")
 blocksFolder.Name = "Blocks"
@@ -93,28 +97,26 @@ local function build()
 	end
 end
 
+-- everyone else sees the hit: cracks, little cubes and the break (the digger already drew their own)
+local function tellOthers(digger: Player, ix: number, iy: number, iz: number, stage: number, broke: boolean)
+	for _, p in Players:GetPlayers() do
+		if p ~= digger then digFx:FireClient(p, ix, iy, iz, stage, broke) end
+	end
+end
+
+-- the break effect is drawn by the clients (Digger predicts it, DigFx for everyone else)
 local function breakBlock(player: Player, ix: number, iy: number, iz: number)
 	local k = Grid.key(ix, iy, iz)
 	local p = parts[k]
 	local layer = Grid.layerAt(iy)
-	if p then
-		local fx = Instance.new("Part")
-		fx.Anchored, fx.CanCollide, fx.CanQuery = true, false, false
-		fx.Size = Vector3.new(B, B, B) * 0.6
-		fx.CFrame = p.CFrame
-		fx.Color = p.Color
-		fx.Material = Enum.Material.Neon
-		fx.Transparency = 0.3
-		fx.Parent = workspace
-		game:GetService("Debris"):AddItem(fx, 0.15)
-		p:Destroy()
-	end
+	if p then p:Destroy() end
 	parts[k] = nil
 	damage[k] = nil
 	air[k] = true
 	reveal(ix, iy, iz)
-	Data.addCoins(player, if layer.hardness >= 6 then 3 else 1)
+	Data.addCoins(player, DigMath.coins(layer))
 	Goals.done(player, 1)
+	tellOthers(player, ix, iy, iz, DigMath.STAGES, true)
 end
 
 local function onDig(player: Player, ix: any, iy: any, iz: any)
@@ -122,8 +124,12 @@ local function onDig(player: Player, ix: any, iy: any, iz: any)
 	ix, iy, iz = math.floor(ix), math.floor(iy), math.floor(iz)
 	if not Grid.inField(ix, iy, iz) then return end
 	local now = os.clock()
-	if now - (lastDig[player] or 0) < Config.DIG.minInterval then return end
-	lastDig[player] = now
+	local bucket = digRate[player]
+	if not bucket then
+		bucket = TokenBucket.new(1 / Config.DIG.minInterval, Config.DIG.burst, now)
+		digRate[player] = bucket
+	end
+	if not TokenBucket.take(bucket, now) then return end
 	local k = Grid.key(ix, iy, iz)
 	local p = parts[k]
 	if not p or air[k] then return end
@@ -142,9 +148,9 @@ local function onDig(player: Player, ix: any, iy: any, iz: any)
 	if damage[k] >= layer.hardness then
 		breakBlock(player, ix, iy, iz)
 	else
-		-- show cracks: the block gets darker with every hit
-		local t = damage[k] / layer.hardness
-		p.Color = (((ix + iy + iz) % 2 == 0) and layer.color or layer.color2):Lerp(Color3.new(0, 0, 0), t * 0.45)
+		-- clients draw the cracks from this (and predict it before it arrives)
+		p:SetAttribute("Damage", damage[k])
+		tellOthers(player, ix, iy, iz, DigMath.stage(damage[k], layer.hardness), false)
 		if layer.hardness / power > 4 then Goals.toast(player, `{layer.name} is hard! A better shovel digs it faster ⛏️`) end
 	end
 end
@@ -227,7 +233,7 @@ function Dig.start()
 	Net.get("Dig").OnServerEvent:Connect(onDig)
 	Net.get("PlaceLadder").OnServerEvent:Connect(onLadder)
 	Players.PlayerRemoving:Connect(function(p)
-		lastDig[p] = nil
+		digRate[p] = nil
 	end)
 	task.spawn(function()
 		while true do

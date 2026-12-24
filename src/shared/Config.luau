@@ -6,19 +6,24 @@ local Config = {}
 Config.BLOCK = 4 -- studs per block
 Config.FIELD = { size = 24, depth = 21 } -- 24x24 columns, 21 layers (the last one is bedrock)
 Config.FIELD_RESET_MINUTES = 15
-Config.DIG = { reach = 18, minInterval = 0.12 }
+-- minInterval: the average time between hits the server allows; burst: hits that may arrive together
+-- (network lag bunches them up), refilled at that average pace
+Config.DIG = { reach = 18, minInterval = 0.12, burst = 3 }
 Config.MAX_LADDERS = 40
+-- dig effects (client): little cubes per hit and per broken block, and how many effects may exist at once
+Config.FX = { hitDebris = 3, breakDebris = 8, maxDebris = 40, maxCracks = 8, maxPops = 6 }
 -- touch: a still finger digs, a moving finger turns the camera (pixels, seconds)
 --   tapMax: shorter = one shovel hit, longer = keep digging; ladderTapMax: a ladder is placed on a tap this short
 --   slop: how far a finger may slide before digging starts; digSlop: once digging
 Config.TOUCH = { slop = 14, digSlop = 40, tapMax = 0.15, ladderTapMax = 0.35 }
 
-export type Layer = { name: string, from: number, to: number, hardness: number, color: Color3, color2: Color3, material: Enum.Material }
+-- coins: what breaking one block of this layer pays
+export type Layer = { name: string, from: number, to: number, hardness: number, coins: number, color: Color3, color2: Color3, material: Enum.Material }
 Config.LAYERS = {
-	{ name = "Grass", from = 0, to = 0, hardness = 1, color = Color3.fromRGB(106, 204, 92), color2 = Color3.fromRGB(86, 180, 74), material = Enum.Material.Grass },
-	{ name = "Dirt", from = 1, to = 9, hardness = 2, color = Color3.fromRGB(171, 116, 66), color2 = Color3.fromRGB(150, 99, 55), material = Enum.Material.Ground },
-	{ name = "Clay", from = 10, to = 19, hardness = 6, color = Color3.fromRGB(214, 120, 80), color2 = Color3.fromRGB(190, 101, 68), material = Enum.Material.Sandstone },
-	{ name = "Bedrock", from = 20, to = 20, hardness = math.huge, color = Color3.fromRGB(70, 70, 82), color2 = Color3.fromRGB(58, 58, 70), material = Enum.Material.Slate },
+	{ name = "Grass", from = 0, to = 0, hardness = 1, coins = 1, color = Color3.fromRGB(106, 204, 92), color2 = Color3.fromRGB(86, 180, 74), material = Enum.Material.Grass },
+	{ name = "Dirt", from = 1, to = 9, hardness = 2, coins = 1, color = Color3.fromRGB(171, 116, 66), color2 = Color3.fromRGB(150, 99, 55), material = Enum.Material.Ground },
+	{ name = "Clay", from = 10, to = 19, hardness = 6, coins = 3, color = Color3.fromRGB(214, 120, 80), color2 = Color3.fromRGB(190, 101, 68), material = Enum.Material.Sandstone },
+	{ name = "Bedrock", from = 20, to = 20, hardness = math.huge, coins = 0, color = Color3.fromRGB(70, 70, 82), color2 = Color3.fromRGB(58, 58, 70), material = Enum.Material.Slate },
 } :: { Layer }
 
 export type Shovel = { id: string, name: string, power: number, price: number, color: Color3 }

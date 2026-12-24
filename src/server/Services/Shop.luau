@@ -30,6 +30,7 @@ local function makeShovel(level: number): Tool
 	blade.Anchored, blade.CanCollide, blade.Massless = false, false, true
 	weld(handle, blade)
 	tool:SetAttribute("Kind", "Shovel")
+	tool:SetAttribute("Level", level) -- the client predicts hits with this shovel's power
 	return tool
 end
 

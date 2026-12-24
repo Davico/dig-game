@@ -1,6 +1,6 @@
 --!strict
 -- Where every HUD piece goes, so nothing overlaps on any screen. Pure math: screen size in, rectangles out.
---   left column (under the Roblox top bar): coins, then the Home button
+--   left column (under the Roblox top bar): coins, pet income ("+N/s"), then the Home button
 --   right edge: our player list (wide when open, just its button when closed)
 --   middle band: the goal bar and toasts, centered between the two
 --   bottom: empty on purpose (joystick left, jump right, tool bar in the middle)
@@ -11,6 +11,8 @@ export type Sizes = {
 	margin: number,
 	coins: Rect,
 	coinText: number,
+	income: Rect,
+	incomeText: number,
 	home: Rect,
 	homeText: number,
 	listButton: number, -- the player list toggle (square)
@@ -44,8 +46,11 @@ function Layout.compute(size: Vector2, phone: boolean, listOpen: boolean): Sizes
 	local listWidth = if phone then 180 else 230
 	local goalH = if phone then 54 else 60
 
+	local incomeH = if phone then 18 else 22
+
 	local coins = { x = m, y = m, w = colW, h = coinH }
-	local home = { x = m, y = m + coinH + m, w = colW, h = homeH }
+	local income = { x = m, y = coins.y + coinH + 2, w = colW, h = incomeH }
+	local home = { x = m, y = income.y + incomeH + 4, w = colW, h = homeH }
 
 	-- the right edge is taken by the list only while it is open
 	local rightReserve = if listOpen then math.max(listWidth, listButton) else listButton
@@ -65,6 +70,8 @@ function Layout.compute(size: Vector2, phone: boolean, listOpen: boolean): Sizes
 		margin = m,
 		coins = coins,
 		coinText = if phone then 24 else 32,
+		income = income,
+		incomeText = if phone then 16 else 20,
 		home = home,
 		homeText = if phone then 22 else 26,
 		listButton = listButton,
