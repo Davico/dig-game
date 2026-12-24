@@ -1,16 +1,20 @@
 --!strict
 -- Every sound effect, by its name in Config.SOUNDS. An unknown name or an empty id is silent, never an error.
--- Each name has a few reusable voices (2D for our own actions, 3D at a place for the world);
+-- Each name has a few reusable voices (2D for our own actions, 3D at a place for the world; fewer on phones);
 -- all of them go through one SoundGroup, so the sound button can mute everything at once.
+-- World sounds farther than Config.FX.soundRadius from the camera are not played at all.
 local ContentProvider = game:GetService("ContentProvider")
 local SoundService = game:GetService("SoundService")
+local UserInputService = game:GetService("UserInputService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
 local SfxRules = require(script.Parent.SfxRules)
+local FxBudget = require(script.Parent.FxBudget)
+local Layout = require(script.Parent.Layout)
 
 local Sfx = {}
-local DEFAULT_VOICES = 2
-local ROLLOFF_MIN, ROLLOFF_MAX = 8, 70
+local ROLLOFF_MIN = 8
+local phone = false
 
 local group = Instance.new("SoundGroup")
 group.Name = "Sfx"
@@ -28,7 +32,7 @@ local function newSound(name: string, id: string, parent: Instance): Sound
 	s.SoundGroup = group
 	s.RollOffMode = Enum.RollOffMode.InverseTapered
 	s.RollOffMinDistance = ROLLOFF_MIN
-	s.RollOffMaxDistance = ROLLOFF_MAX
+	s.RollOffMaxDistance = Config.FX.soundRadius
 	s.Parent = parent
 	return s
 end
@@ -38,7 +42,7 @@ local function voice(name: string, def: Config.SoundDef, id: string, at: Vector3
 	local pools = if at then placed else flat
 	local vs: Voices = pools[name] or { list = {}, next = 1 }
 	pools[name] = vs
-	local max = def.voices or DEFAULT_VOICES
+	local max = FxBudget.count(Config.FX, def.voices or Config.FX.voices, phone)
 	local s = vs.list[vs.next]
 	if not s then
 		if at then
@@ -66,7 +70,10 @@ function Sfx.play(name: string, opts: PlayOpts?)
 	local id = SfxRules.normalize(def.id)
 	if not id then return end
 	local o: PlayOpts = opts or {}
-	local s = voice(name, def, id :: string, o.at)
+	local at = o.at
+	local camera = workspace.CurrentCamera
+	if at and camera and not FxBudget.near((camera.CFrame.Position - at).Magnitude, Config.FX.soundRadius) then return end
+	local s = voice(name, def, id :: string, at)
 	s.Volume = def.volume * (o.volume or 1)
 	s.PlaybackSpeed = (def.pitch or 1) * (o.pitch or 1)
 	s.TimePosition = 0
@@ -96,6 +103,8 @@ end
 
 -- load every sound in the background, so the first hit is not silent
 function Sfx.start()
+	local camera = workspace.CurrentCamera
+	phone = camera ~= nil and Layout.isPhone(camera.ViewportSize, UserInputService.TouchEnabled)
 	task.spawn(function()
 		local list: { Instance } = {}
 		for name, def in Config.SOUNDS do

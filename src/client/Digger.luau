@@ -9,6 +9,7 @@ local Config = require(Shared.Config)
 local Grid = require(Shared.Grid)
 local Net = require(Shared.Net)
 local DigMath = require(Shared.DigMath)
+local FxBudget = require(script.Parent.FxBudget)
 local TouchGesture = require(script.Parent.TouchGesture)
 local DigFx = require(script.Parent.DigFx)
 local Sfx = require(script.Parent.Sfx)
@@ -128,9 +129,10 @@ function Digger.start()
 			breaking[c] = nil
 		end
 	end)
-	-- everyone else's hits
+	-- everyone else's hits (the server sends only nearby ones; the camera may still be far away)
 	Net.unreliable("DigFx").OnClientEvent:Connect(function(ix: number, iy: number, iz: number, stage: number, broke: boolean)
 		local at = Grid.toWorld(ix, iy, iz)
+		if not FxBudget.near((camera.CFrame.Position - at).Magnitude, Config.FX.othersRadius) then return end
 		local pitch = SfxRules.hitPitch(stage, math.random())
 		if broke then
 			DigFx.broke(ix, iy, iz, false)

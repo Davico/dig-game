@@ -10,8 +10,14 @@ Config.FIELD_RESET_MINUTES = 15
 -- (network lag bunches them up), refilled at that average pace
 Config.DIG = { reach = 18, minInterval = 0.12, burst = 3 }
 Config.MAX_LADDERS = 40
--- dig effects (client): little cubes per hit and per broken block, and how many effects may exist at once
-Config.FX = { hitDebris = 3, breakDebris = 8, maxDebris = 40, maxCracks = 8, maxPops = 6 }
+-- effect budget (client). hitDebris/breakDebris: little cubes per hit and per broken block;
+-- maxDebris/maxCracks/maxPops: how many may exist at once (pools), maxParts: all of them together;
+-- phoneScale: phones get this share of everything; voices: copies of one sound that may play at once;
+-- othersRadius: other players' dig effects show only this close (studs); soundRadius: world sounds play only this close
+Config.FX = {
+	hitDebris = 3, breakDebris = 8, maxDebris = 40, maxCracks = 8, maxPops = 6, maxParts = 60,
+	phoneScale = 0.5, voices = 3, othersRadius = 60, soundRadius = 45,
+}
 -- touch: a still finger digs, a moving finger turns the camera (pixels, seconds)
 --   tapMax: shorter = one shovel hit, longer = keep digging; ladderTapMax: a ladder is placed on a tap this short
 --   slop: how far a finger may slide before digging starts; digSlop: once digging

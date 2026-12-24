@@ -97,10 +97,15 @@ local function build()
 	end
 end
 
--- everyone else sees the hit: cracks, little cubes and the break (the digger already drew their own)
+-- other players nearby see the hit: cracks, little cubes and the break (the digger already drew their own)
 local function tellOthers(digger: Player, ix: number, iy: number, iz: number, stage: number, broke: boolean)
+	local at = Grid.toWorld(ix, iy, iz)
 	for _, p in Players:GetPlayers() do
-		if p ~= digger then digFx:FireClient(p, ix, iy, iz, stage, broke) end
+		local char = p.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if p ~= digger and root and (root.Position - at).Magnitude <= Config.FX.othersRadius then
+			digFx:FireClient(p, ix, iy, iz, stage, broke)
+		end
 	end
 end
 

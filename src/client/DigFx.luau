@@ -5,11 +5,14 @@
 local GuiService = game:GetService("GuiService")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
 local Grid = require(Shared.Grid)
 local DigMath = require(Shared.DigMath)
 local Pool = require(script.Parent.Pool)
+local FxBudget = require(script.Parent.FxBudget)
+local Layout = require(script.Parent.Layout)
 
 local DigFx = {}
 local B = Config.BLOCK
@@ -19,6 +22,7 @@ local GRAVITY = 70
 
 local fxFolder: Instance
 local blocks: Instance
+local sizes: FxBudget.Sizes -- fewer effects on phones
 
 local function quietPart(size: Vector3): Part
 	local p = Instance.new("Part")
@@ -280,7 +284,7 @@ function DigFx.hit(block: BasePart, stage: number, from: Vector3?)
 	local ix, iy, iz = block:GetAttribute("ix") :: number?, block:GetAttribute("iy") :: number?, block:GetAttribute("iz") :: number?
 	if not ix or not iy or not iz then return end
 	local color, material = blockColor(ix, iy, iz)
-	emit(block.Position, faceToward(block.Position, from), color, material, Config.FX.hitDebris, false)
+	emit(block.Position, faceToward(block.Position, from), color, material, sizes.hitDebris, false)
 	DigFx.cracks(block, stage)
 end
 
@@ -288,7 +292,7 @@ end
 function DigFx.broke(ix: number, iy: number, iz: number, mine: boolean)
 	local center = Grid.toWorld(ix, iy, iz)
 	local color, material = blockColor(ix, iy, iz)
-	emit(center, nil, color, material, Config.FX.breakDebris, true)
+	emit(center, nil, color, material, sizes.breakDebris, true)
 	if mine then
 		shake()
 		local coins = DigMath.coins(Grid.layerAt(iy))
@@ -305,16 +309,17 @@ end
 function DigFx.start()
 	fxFolder = workspace:WaitForChild("FX")
 	blocks = workspace:WaitForChild("Blocks")
-	crackPool = Pool.new(buildCrack, Config.FX.maxCracks, detach)
+	sizes = FxBudget.sizes(Config.FX, Layout.isPhone(camera.ViewportSize, UserInputService.TouchEnabled))
+	crackPool = Pool.new(buildCrack, sizes.cracks, detach)
 	bitPool = Pool.new(function(): Part
 		local p = quietPart(Vector3.new(0.5, 0.5, 0.5))
 		p.Name = "Bit"
 		p.Parent = fxFolder
 		return p
-	end, Config.FX.maxDebris, function(p: Part)
+	end, sizes.debris, function(p: Part)
 		flying[p] = nil
 	end)
-	popPool = Pool.new(buildPop, Config.FX.maxPops, stopPop)
+	popPool = Pool.new(buildPop, sizes.pops, stopPop)
 
 	-- cell -> part index, kept up to date as the server reveals and removes blocks
 	local function add(c: Instance)

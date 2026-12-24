@@ -48,14 +48,14 @@ local function watchNest(folder: Instance)
 		elseif cue.snore == "start" and body and not stopSnore then
 			stopSnore = Sfx.loop("badger_snore", body)
 		end
-		if cue.play then Sfx.play(cue.play, { at = body and body.Position }) end
+		if cue.play and body then Sfx.play(cue.play, { at = body.Position }) end -- only as a world sound, never 2D for the whole server
 	end
 	folder:GetAttributeChangedSignal("Badger"):Connect(onBadger)
 	if folder:GetAttribute("Badger") ~= nil then onBadger() end
 	folder:GetAttributeChangedSignal("Open"):Connect(function()
 		local egg = folder:FindFirstChild("Egg") :: Model?
 		local at = egg and egg.PrimaryPart and egg.PrimaryPart.Position
-		if folder:GetAttribute("Open") == true then Sfx.play("cage_open", { at = at }) end
+		if at and folder:GetAttribute("Open") == true then Sfx.play("cage_open", { at = at }) end
 	end)
 end
 
