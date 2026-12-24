@@ -1,12 +1,13 @@
 --!strict
 -- Sounds of things that happen in the world (not our shovel): taking an egg, buying, getting caught,
--- the mole gate's notes and its cage opening. The server only sets attributes and sends short cues.
+-- the badger snoring and waking up, the mole gate's notes and its cage opening. The server only sets attributes and sends short cues.
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Sfx = require(script.Parent.Sfx)
 local SfxRules = require(script.Parent.SfxRules)
+local BadgerCue = require(script.Parent.BadgerCue)
 
 local player = Players.LocalPlayer
 local WorldSounds = {}
@@ -32,6 +33,25 @@ local function watchNest(folder: Instance)
 	folder.ChildAdded:Connect(function(c)
 		if c:IsA("BasePart") then watchPad(c) end
 	end)
+	-- the badger: snores while asleep, wakes up with a sound before its eyes open
+	local state: string? = nil
+	local stopSnore: (() -> ())? = nil
+	local function onBadger()
+		local next = folder:GetAttribute("Badger") :: string?
+		local cue = BadgerCue.cue(state, next)
+		state = next
+		local badger = folder:FindFirstChild("Badger") :: Model?
+		local body = badger and badger.PrimaryPart
+		if cue.snore == "stop" and stopSnore then
+			stopSnore()
+			stopSnore = nil
+		elseif cue.snore == "start" and body and not stopSnore then
+			stopSnore = Sfx.loop("badger_snore", body)
+		end
+		if cue.play then Sfx.play(cue.play, { at = body and body.Position }) end
+	end
+	folder:GetAttributeChangedSignal("Badger"):Connect(onBadger)
+	if folder:GetAttribute("Badger") ~= nil then onBadger() end
 	folder:GetAttributeChangedSignal("Open"):Connect(function()
 		local egg = folder:FindFirstChild("Egg") :: Model?
 		local at = egg and egg.PrimaryPart and egg.PrimaryPart.Position

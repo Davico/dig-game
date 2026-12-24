@@ -102,22 +102,44 @@ local function setCage(n: Nest, open: boolean)
 	n.prompt.Enabled = n.present and (n.def.kind ~= "mole" or open)
 end
 
+-- the badger's state is the nest's "Badger" attribute (sleep, waking, awake): clients play its sounds from it.
+-- "waking" starts cfg.warn seconds before the eyes open, so the wake-up sound is always heard first.
+-- Without sound it is just as clear: it wiggles, squints and shows a big ❗ before its eyes open.
 local function runBadger(n: Nest, lids: BasePart, eyes: BasePart, badger: Model)
 	local cfg = Config.BADGER
+	local rest = badger:GetPivot()
+	local eyeSize = eyes.Size
+	local cap = n.label:FindFirstChildOfClass("UITextSizeConstraint")
+	local function say(text: string, color: Color3, size: number)
+		n.label.Text = text
+		n.label.TextColor3 = color
+		if cap then cap.MaxTextSize = size end
+	end
 	while true do
 		-- asleep
+		n.folder:SetAttribute("Badger", "sleep")
 		lids.Transparency, eyes.Transparency = 0, 1
-		n.label.Text = "💤 Zzz..."
-		n.label.TextColor3 = Color3.fromRGB(190, 220, 255)
+		eyes.Size = eyeSize
+		badger:PivotTo(rest)
+		say("💤 Zzz...", Color3.fromRGB(190, 220, 255), 24)
 		task.wait(cfg.sleepMin + math.random() * (cfg.sleepMax - cfg.sleepMin))
-		-- waking up: warning
-		n.label.Text = "❗ waking up..."
-		n.label.TextColor3 = Color3.fromRGB(255, 220, 90)
-		task.wait(cfg.warn)
-		-- awake: anyone who moves gets bonked
+		-- waking up: heard now, and seen (wiggle, squinting eyes, big ❗)
+		n.folder:SetAttribute("Badger", "waking")
+		say("❗ waking up...", Color3.fromRGB(255, 160, 40), 34)
 		lids.Transparency, eyes.Transparency = 1, 0
-		n.label.Text = "👀 FREEZE!"
-		n.label.TextColor3 = Color3.fromRGB(255, 110, 90)
+		eyes.Size = Vector3.new(eyeSize.X, 0.16, eyeSize.Z)
+		local wakeEnd = os.clock() + cfg.warn
+		local side = 1
+		while os.clock() < wakeEnd do
+			badger:PivotTo(rest * CFrame.Angles(0, 0, side * math.rad(5)))
+			side = -side
+			task.wait(0.15)
+		end
+		badger:PivotTo(rest)
+		-- awake: anyone who moves gets bonked
+		n.folder:SetAttribute("Badger", "awake")
+		eyes.Size = eyeSize
+		say("👀 FREEZE!", Color3.fromRGB(255, 110, 90), 30)
 		local untilT = os.clock() + cfg.awakeMin + math.random() * (cfg.awakeMax - cfg.awakeMin)
 		task.wait(0.25) -- a moment to react
 		while os.clock() < untilT do
