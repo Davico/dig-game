@@ -10,7 +10,7 @@ local DigMath = require(Shared.DigMath)
 local TokenBucket = require(Shared.TokenBucket)
 local Data = require(script.Parent.Data)
 local Goals = require(script.Parent.Goals)
-local Models = require(script.Parent.Models)
+local Models = require(Shared.Models)
 
 local Dig = {}
 local B = Config.BLOCK

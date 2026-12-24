@@ -1,5 +1,5 @@
 -- Shared test helpers. tests/run.sh builds one script per spec:
---   local SRC = [[<the module under test>]]  ..  this file  ..  the spec
+--   local SRC = [[<the module under test>]]  ..  WITH[path] = [[<more modules>]]  ..  this file  ..  the spec
 -- Roblox is not here, so specs stub what the module needs and load it with load(env).
 
 local fails = 0
@@ -24,10 +24,26 @@ local function finish()
 end
 
 -- run the module under test with these globals (game, script, require, Vector2, ...) on top of the normal ones
-local function load(env: { [string]: any }): any
-	local fn = assert(loadstring(SRC))
+local function loadSource(src: string, env: { [string]: any }): any
+	local fn = assert(loadstring(src))
 	setfenv(fn, setmetatable(env, { __index = getfenv() }))
 	return fn()
+end
+local function load(env: { [string]: any }): any
+	return loadSource(SRC, env)
+end
+-- a module named on a "-- with:" line
+local function loadWith(path: string, env: { [string]: any }): any
+	return loadSource(assert(WITH[path], `add "-- with: {path}" to the spec`), env)
+end
+
+-- what src/shared/Config.luau needs to load: Color3 and Enum stand-ins
+local function configEnv(): { [string]: any }
+	local function rgb(r: number, g: number, b: number) return { R = r / 255, G = g / 255, B = b / 255 } end
+	local enum = setmetatable({}, { __index = function(_, group)
+		return setmetatable({}, { __index = function(_, item) return `Enum.{group}.{item}` end })
+	end })
+	return { Color3 = { fromRGB = rgb, new = function(r, g, b) return { R = r, G = g, B = b } end }, Enum = enum }
 end
 
 -- minimal Vector2 / Vector3 stand-ins

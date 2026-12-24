@@ -1,6 +1,7 @@
 --!strict
 -- Every model is built from parts in code: no asset uploads needed for the prototype.
-local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+-- Shared: the server builds the world with it, the client builds the egg and pet for the egg opening.
+local Config = require(script.Parent.Config)
 
 local Models = {}
 

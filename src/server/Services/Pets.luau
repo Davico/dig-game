@@ -4,7 +4,7 @@ local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
 local Data = require(script.Parent.Data)
-local Models = require(script.Parent.Models)
+local Models = require(Shared.Models)
 local Plots = require(script.Parent.Plots)
 
 local Pets = {}

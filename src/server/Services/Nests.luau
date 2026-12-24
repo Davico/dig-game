@@ -7,7 +7,7 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
 local Grid = require(Shared.Grid)
 local Net = require(Shared.Net)
-local Models = require(script.Parent.Models)
+local Models = require(Shared.Models)
 local Dig = require(script.Parent.Dig)
 local Goals = require(script.Parent.Goals)
 

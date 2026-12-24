@@ -6,7 +6,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Data = require(script.Parent.Data)
 local Goals = require(script.Parent.Goals)
-local Models = require(script.Parent.Models)
+local Models = require(Shared.Models)
 local Plots = require(script.Parent.Plots)
 local Nests = require(script.Parent.Nests)
 local Pets = require(script.Parent.Pets)
@@ -106,7 +106,7 @@ local function openEgg(player: Player, slot: number)
 	refreshIncubator(player, slot)
 	Pets.refresh(player)
 	local rate = def.base * rarity.mult
-	Net.get("Reveal"):FireClient(player, pet.name, rarity.name, rarity.color, rate, inc.egg)
+	Net.get("Reveal"):FireClient(player, pet.id, rarity.id, rate, inc.egg) -- the client reads names and colors from Config
 	Goals.done(player, 5)
 end
 

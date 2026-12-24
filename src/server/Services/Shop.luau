@@ -7,7 +7,7 @@ local Net = require(Shared.Net)
 local Data = require(script.Parent.Data)
 local Goals = require(script.Parent.Goals)
 local Plots = require(script.Parent.Plots)
-local Models = require(script.Parent.Models)
+local Models = require(Shared.Models)
 
 local Shop = {}
 

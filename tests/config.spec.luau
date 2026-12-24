@@ -1,10 +1,6 @@
 -- source: src/shared/Config.luau
 -- Config.SOUNDS is complete and kind: quiet repeating sounds, the badger's wake call ends before its eyes open.
-local function rgb(r, g, b) return { R = r / 255, G = g / 255, B = b / 255 } end
-local Enum = setmetatable({}, { __index = function(_, group)
-	return setmetatable({}, { __index = function(_, item) return `Enum.{group}.{item}` end })
-end })
-local C = load({ Color3 = { fromRGB = rgb, new = function(r, g, b) return { R = r, G = g, B = b } end }, Enum = Enum })
+local C = load(configEnv())
 
 local NAMES = {
 	"dig_grass", "dig_dirt", "dig_clay", "dig_blocked", "block_break", "coin", "egg_take",

@@ -5,7 +5,7 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Goals = require(script.Parent.Goals)
-local Models = require(script.Parent.Models)
+local Models = require(Shared.Models)
 
 export type Plot = {
 	index: number,

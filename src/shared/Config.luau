@@ -43,6 +43,20 @@ Config.RARITIES = {
 	{ id = "legendary", name = "Legendary", weight = 1, mult = 60, color = Color3.fromRGB(255, 200, 60) },
 } :: { Rarity }
 
+-- the egg opening, one tier per rarity: rarer pets get more shakes, confetti and light rays.
+-- Every tier is happy (common too), and none flashes white or flickers.
+--   shakes: times the egg shakes before it cracks; confetti: pieces (phones get half); rays: light rays (0 = none)
+--   glow: soft circle behind the pet, as a part of the 3D view (at most 0.9); hold: seconds before it closes by itself
+--   pulseHz: how fast the glow breathes (at most 2); dim: background transparency (at least 0.35: dimmed, never bright)
+export type RevealTier = { shakes: number, confetti: number, rays: number, glow: number, hold: number, pulseHz: number, dim: number, emoji: string }
+Config.REVEAL = {
+	common = { shakes = 2, confetti = 12, rays = 0, glow = 0.55, hold = 4, pulseHz = 0.8, dim = 0.45, emoji = "🎉" },
+	uncommon = { shakes = 3, confetti = 18, rays = 0, glow = 0.65, hold = 4.5, pulseHz = 0.9, dim = 0.42, emoji = "🌟" },
+	rare = { shakes = 3, confetti = 26, rays = 6, glow = 0.75, hold = 5, pulseHz = 1, dim = 0.4, emoji = "💎" },
+	epic = { shakes = 4, confetti = 36, rays = 8, glow = 0.85, hold = 5.5, pulseHz = 1.2, dim = 0.38, emoji = "🔮" },
+	legendary = { shakes = 5, confetti = 50, rays = 12, glow = 0.9, hold = 6, pulseHz = 1.5, dim = 0.35, emoji = "👑" },
+} :: { [string]: RevealTier }
+
 export type PetDef = { id: string, name: string, egg: string, rarity: string, body: Color3, accent: Color3, shape: string }
 -- one pet per rarity per egg: the egg decides the pool, the rarity roll decides the pet
 Config.PETS = {
