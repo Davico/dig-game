@@ -9,6 +9,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Layout = require(script.Parent.Layout)
 local PlayerList = require(script.Parent.PlayerList)
+local Sfx = require(script.Parent.Sfx)
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
@@ -162,6 +163,37 @@ function Hud.start(): ScreenGui
 	player:GetAttributeChangedSignal("Carrying"):Connect(drawHome)
 	drawHome()
 
+	-- sound on/off, kept in the save (the server sets the "Muted" attribute after loading)
+	local soundBtn = Instance.new("TextButton")
+	soundBtn.Name = "Sound"
+	soundBtn.Font = FONT
+	soundBtn.TextScaled = true
+	soundBtn.TextColor3 = Color3.new(1, 1, 1)
+	soundBtn.BackgroundColor3 = Color3.fromRGB(60, 45, 30)
+	soundBtn.BackgroundTransparency = 0.15
+	soundBtn.AutoButtonColor = true
+	soundBtn.Parent = gui
+	corner(soundBtn, 12)
+	stroke(soundBtn, 3)
+	local soundPad = Instance.new("UIPadding")
+	soundPad.PaddingTop, soundPad.PaddingBottom = UDim.new(0, 5), UDim.new(0, 5)
+	soundPad.Parent = soundBtn
+	local function drawSound()
+		soundBtn.Text = if Sfx.isMuted() then "🔇" else "🔊"
+	end
+	local function applyMuted()
+		Sfx.setMuted(player:GetAttribute("Muted") == true)
+		drawSound()
+	end
+	soundBtn.Activated:Connect(function()
+		local muted = not Sfx.isMuted()
+		Sfx.setMuted(muted)
+		drawSound()
+		Net.get("SetMuted"):FireServer(muted)
+	end)
+	player:GetAttributeChangedSignal("Muted"):Connect(applyMuted)
+	applyMuted()
+
 	-- toasts, right under the goal bar
 	local toastList = Instance.new("Frame")
 	toastList.BackgroundTransparency = 1
@@ -186,6 +218,10 @@ function Hud.start(): ScreenGui
 		local homeCap = home:FindFirstChildOfClass("UITextSizeConstraint") or Instance.new("UITextSizeConstraint")
 		homeCap.MaxTextSize = s.homeText
 		homeCap.Parent = home
+		Layout.place(soundBtn, s.sound)
+		local soundCap = soundBtn:FindFirstChildOfClass("UITextSizeConstraint") or Instance.new("UITextSizeConstraint")
+		soundCap.MaxTextSize = s.soundText
+		soundCap.Parent = soundBtn
 		if goal.Visible then
 			TweenService:Create(goal, TweenInfo.new(0.25), { Position = UDim2.fromOffset(s.goal.x, s.goal.y), Size = UDim2.fromOffset(s.goal.w, s.goal.h) }):Play()
 		else

@@ -12,9 +12,10 @@ export type SaveData = {
 	incubators: { [string]: IncubatorSave }, -- slot "1".."3" -> egg in it
 	goal: number,
 	hatched: number,
+	muted: boolean, -- a setting, not progress: a reset keeps it
 }
 
-local TEMPLATE: SaveData = { coins = 0, shovel = 1, pets = {}, incubators = {}, goal = 1, hatched = 0 }
+local TEMPLATE: SaveData = { coins = 0, shovel = 1, pets = {}, incubators = {}, goal = 1, hatched = 0, muted = false }
 
 local Store = ProfileStore.New("PlayerData_v1", TEMPLATE)
 local profiles: { [Player]: any } = {}
@@ -61,14 +62,24 @@ end
 function Data.reset(player: Player)
 	local d = Data.get(player)
 	if not d then return end
+	local muted = d.muted
 	local fresh: any = table.clone(TEMPLATE)
 	for k, v in fresh do
 		(d :: any)[k] = if type(v) == "table" then table.clone(v) else v
 	end
+	d.muted = muted
 	local ls = player:FindFirstChild("leaderstats")
 	local coins = ls and ls:FindFirstChild("Coins") :: IntValue?
 	if coins then coins.Value = math.floor(d.coins) end
 	Data.refreshPets(player)
+end
+
+-- the sound button; anything but true/false from the client is ignored. Returns whether it was stored.
+function Data.setMuted(player: Player, muted: any): boolean
+	local d = Data.get(player)
+	if not d or type(muted) ~= "boolean" then return false end
+	d.muted = muted
+	return true
 end
 
 function Data.refreshPets(player: Player)

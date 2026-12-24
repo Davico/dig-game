@@ -25,6 +25,7 @@ for _, sc in screens do
 				coins = s.coins,
 				income = s.income,
 				home = s.home,
+				sound = s.sound,
 				goal = s.goal,
 				toasts = s.toasts,
 				listButton = { x = w - s.margin - s.listButton, y = s.margin, w = s.listButton, h = s.listButton },
