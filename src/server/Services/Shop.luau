@@ -3,6 +3,7 @@
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
+local Net = require(Shared.Net)
 local Data = require(script.Parent.Data)
 local Goals = require(script.Parent.Goals)
 local Plots = require(script.Parent.Plots)
@@ -107,6 +108,7 @@ local function setupShop(player: Player)
 		giveTools(player)
 		promptText(prompt, data.shovel)
 		Goals.done(player, 6)
+		Net.get("Fx"):FireClient(player, "buy")
 		Goals.toast(player, `New {nextDef.name}! Dig faster and deeper ⛏️`, Color3.fromRGB(140, 255, 150))
 	end)
 end

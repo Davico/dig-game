@@ -11,6 +11,8 @@ local Net = require(Shared.Net)
 local DigMath = require(Shared.DigMath)
 local TouchGesture = require(script.Parent.TouchGesture)
 local DigFx = require(script.Parent.DigFx)
+local Sfx = require(script.Parent.Sfx)
+local SfxRules = require(script.Parent.SfxRules)
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
@@ -59,14 +61,18 @@ end
 -- the effect starts on the hit, without waiting for the server
 local function predictHit(part: BasePart)
 	local iy = part:GetAttribute("iy") :: number
-	local hardness = Grid.layerAt(iy).hardness
+	local layer = Grid.layerAt(iy)
+	local hardness = layer.hardness
 	local server = (part:GetAttribute("Damage") :: number?) or 0
 	local damage, stage, broke = DigMath.predict(server, predicted[part] or 0, shovelPower(), hardness)
 	predicted[part] = damage
+	Sfx.play(SfxRules.digSound(layer.name), { pitch = SfxRules.hitPitch(stage, math.random()) })
 	if not broke then
 		DigFx.hit(part, stage, rootPos())
 		return
 	end
+	Sfx.play("block_break", { pitch = SfxRules.hitPitch(0, math.random()) })
+	if DigMath.coins(layer) > 0 then Sfx.play("coin") end
 	-- show it breaking now; the block only shrinks (behind it the server has not revealed blocks yet)
 	breaking[part] = true
 	DigFx.broke(part:GetAttribute("ix") :: number, iy, part:GetAttribute("iz") :: number, true)
@@ -124,10 +130,14 @@ function Digger.start()
 	end)
 	-- everyone else's hits
 	Net.unreliable("DigFx").OnClientEvent:Connect(function(ix: number, iy: number, iz: number, stage: number, broke: boolean)
+		local at = Grid.toWorld(ix, iy, iz)
+		local pitch = SfxRules.hitPitch(stage, math.random())
 		if broke then
 			DigFx.broke(ix, iy, iz, false)
+			Sfx.play("block_break", { at = at, volume = 0.6, pitch = pitch })
 			return
 		end
+		Sfx.play(SfxRules.digSound(Grid.layerAt(iy).name), { at = at, volume = 0.6, pitch = pitch })
 		local part = DigFx.blockAt(ix, iy, iz)
 		if part then DigFx.hit(part, stage, camera.CFrame.Position) end -- cubes fly out of the side we see
 	end)

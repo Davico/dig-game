@@ -78,12 +78,42 @@ Config.NESTS = {
 } :: { NestDef }
 Config.EGG_RESPAWN = 45
 Config.BADGER = { sleepMin = 3.5, sleepMax = 6, warn = 0.8, awakeMin = 1.6, awakeMax = 2.6, moveTolerance = 2.5, push = 70 }
-Config.MOLE = { seqLength = 3, flash = 0.55, open = 25 }
+-- notes: the four pad tones are one sound (mole_note) played at these speeds (red, blue, yellow, green)
+Config.MOLE = { seqLength = 3, flash = 0.55, open = 25, notes = { 1, 1.26, 1.5, 2 } }
 
 Config.CARRY_SPEED = 12 -- walk speed while carrying an egg (normal 16)
 Config.INCUBATORS = 3
 Config.PLOTS = 8
 Config.PLOT_RADIUS = 92
+
+-- sound effects. id: a Creator Store number, "rbxassetid://…" or "rbxasset://…"; "" = silent (no error).
+-- volume 0..1; pitch: playback speed (default 1); voices: how many may play at once (default 2).
+-- Digging and coins repeat all the time, so they stay quiet. Pet income has no sound on purpose.
+export type SoundDef = { id: string, volume: number, pitch: number?, voices: number? }
+local REVEAL_JINGLE = "9116421827" -- until each rarity has its own jingle: the common one, a little higher per tier
+Config.SOUNDS = {
+	dig_grass = { id = "9118684997", volume = 0.25, voices = 3 },
+	dig_dirt = { id = "9118598279", volume = 0.25, voices = 3 },
+	dig_clay = { id = "", volume = 0.25, voices = 3 },
+	dig_blocked = { id = "", volume = 0.3 },
+	block_break = { id = "9118598973", volume = 0.4, voices = 3 },
+	coin = { id = "130378474223829", volume = 0.2, voices = 3 },
+	egg_take = { id = "", volume = 0.6 },
+	badger_snore = { id = "9113861981", volume = 0.4 },
+	badger_wake = { id = "9113629517", volume = 0.7, pitch = 1.3 }, -- higher: funnier, and done before the eyes open
+	badger_caught = { id = "9113854411", volume = 0.6 },
+	mole_note = { id = "", volume = 0.5, voices = 3 },
+	mole_wrong = { id = "", volume = 0.5 },
+	cage_open = { id = "", volume = 0.6 },
+	egg_shake = { id = "rbxasset://sounds/clickfast.wav", volume = 0.6 },
+	egg_crack = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.7 },
+	reveal_common = { id = REVEAL_JINGLE, volume = 0.7 },
+	reveal_uncommon = { id = REVEAL_JINGLE, volume = 0.7, pitch = 1.06 },
+	reveal_rare = { id = REVEAL_JINGLE, volume = 0.7, pitch = 1.12 },
+	reveal_epic = { id = REVEAL_JINGLE, volume = 0.7, pitch = 1.19 },
+	reveal_legendary = { id = REVEAL_JINGLE, volume = 0.7, pitch = 1.26 },
+	buy = { id = "", volume = 0.6 },
+} :: { [string]: SoundDef }
 
 -- onboarding: what to do next is always on screen
 Config.GOALS = {

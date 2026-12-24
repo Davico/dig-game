@@ -3,7 +3,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local NAMES = { "Dig", "PlaceLadder", "Reveal", "Toast", "Hover", "Home" }
+-- Fx: server -> one player, a sound cue ("buy", "caught", "wrong")
+local NAMES = { "Dig", "PlaceLadder", "Reveal", "Toast", "Hover", "Home", "Fx" }
 -- effects only: losing one now and then is fine, and they never wait behind other messages
 local UNRELIABLE = { "DigFx" }
 

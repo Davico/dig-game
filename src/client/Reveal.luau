@@ -1,24 +1,15 @@
 --!strict
 -- The big moment: the egg shakes, cracks, flashes... and the new pet appears.
 local TweenService = game:GetService("TweenService")
-local SoundService = game:GetService("SoundService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
+local Sfx = require(script.Parent.Sfx)
+local SfxRules = require(script.Parent.SfxRules)
 
 local Reveal = {}
 local FONT = Enum.Font.FredokaOne
 local busy = false
-
-local function sound(id: string, volume: number, pitch: number?)
-	local s = Instance.new("Sound")
-	s.SoundId = id
-	s.Volume = volume
-	s.PlaybackSpeed = pitch or 1
-	s.Parent = SoundService
-	s:Play()
-	task.delay(3, s.Destroy, s)
-end
 
 local function tween(o: Instance, t: number, props: { [string]: any }, style: Enum.EasingStyle?)
 	local tw = TweenService:Create(o, TweenInfo.new(t, style or Enum.EasingStyle.Quad), props)
@@ -65,7 +56,7 @@ local function show(gui: ScreenGui, petName: string, rarityName: string, color: 
 
 	-- shake, harder and harder
 	for i = 1, 3 do
-		sound("rbxasset://sounds/clickfast.wav", 0.6, 0.8 + i * 0.15)
+		Sfx.play("egg_shake", { pitch = 0.8 + i * 0.15 })
 		for _ = 1, 4 + i * 2 do
 			shell.Rotation = math.random(-6 * i, 6 * i)
 			shell.Position = UDim2.new(0.5, math.random(-3 * i, 3 * i), 0.5, 0)
@@ -85,7 +76,8 @@ local function show(gui: ScreenGui, petName: string, rarityName: string, color: 
 	flash.ZIndex = 60
 	flash.Parent = root
 	shell:Destroy()
-	sound("rbxasset://sounds/electronicpingshort.wav", 0.8)
+	Sfx.play("egg_crack")
+	Sfx.play(SfxRules.revealSound(rarityName))
 	tween(flash, 0.6, { BackgroundTransparency = 1 })
 
 	-- glow + name
@@ -124,12 +116,6 @@ local function show(gui: ScreenGui, petName: string, rarityName: string, color: 
 	text(petName, 0.45, 46, Color3.new(1, 1, 1))
 	text(`+{rate} 💰 every second`, 0.58, 30, Color3.fromRGB(255, 225, 110))
 	local tap = text("tap to continue", 0.72, 20, Color3.fromRGB(220, 220, 220))
-	if rarityName == "Legendary" or rarityName == "Epic" then
-		for _ = 1, 3 do
-			task.wait(0.2)
-			sound("rbxasset://sounds/electronicpingshort.wav", 0.6, 1.4)
-		end
-	end
 	task.wait(0.8)
 	local btn = Instance.new("TextButton")
 	btn.Size = UDim2.fromScale(1, 1)

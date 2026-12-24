@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
 local Grid = require(Shared.Grid)
+local Net = require(Shared.Net)
 local Models = require(script.Parent.Models)
 local Dig = require(script.Parent.Dig)
 local Goals = require(script.Parent.Goals)
@@ -59,13 +60,15 @@ local function playersInside(n: Nest): { Player }
 	return list
 end
 
-local function bonk(player: Player, from: Vector3, n: Nest, msg: string)
+-- cue: the sound the bonked player hears ("caught" by the badger, "wrong" order at a mole gate)
+local function bonk(player: Player, from: Vector3, n: Nest, msg: string, cue: string)
 	local root = rootOf(player)
 	if not root then return end
 	local away = (root.Position - from) * Vector3.new(1, 0, 1)
 	away = if away.Magnitude > 0.1 then away.Unit else Vector3.new(1, 0, 0)
 	root.AssemblyLinearVelocity = away * Config.BADGER.push + Vector3.new(0, 45, 0)
 	Goals.toast(player, msg, Color3.fromRGB(255, 120, 100))
+	Net.get("Fx"):FireClient(player, cue)
 	caughtHandler(player, n)
 end
 
@@ -91,6 +94,7 @@ end
 
 local function setCage(n: Nest, open: boolean)
 	n.open = open
+	n.folder:SetAttribute("Open", open) -- clients play the "open" sound
 	for _, w in n.cage do
 		w.Transparency = open and 1 or 0.45
 		w.CanCollide = not open
@@ -121,7 +125,7 @@ local function runBadger(n: Nest, lids: BasePart, eyes: BasePart, badger: Model)
 				local root = (p.Character :: Model):FindFirstChild("HumanoidRootPart") :: BasePart
 				local v = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
 				if v.Magnitude > cfg.moveTolerance then
-					bonk(p, (badger.PrimaryPart :: BasePart).Position, n, "The badger saw you move! FREEZE when its eyes open 👀")
+					bonk(p, (badger.PrimaryPart :: BasePart).Position, n, "The badger saw you move! FREEZE when its eyes open 👀", "caught")
 				end
 			end
 			task.wait(0.1)
@@ -139,6 +143,7 @@ local function runMoleGate(n: Nest, mole: Model)
 		local pad = n.pads[i]
 		pad.Material = on and Enum.Material.Neon or Enum.Material.SmoothPlastic
 		pad.Color = on and PAD_COLORS[i]:Lerp(Color3.new(1, 1, 1), 0.3) or PAD_COLORS[i]:Lerp(Color3.new(0, 0, 0), 0.35)
+		pad:SetAttribute("Lit", on) -- clients play this pad's note
 	end
 	for i, pad in n.pads do
 		light(i, false)
@@ -155,7 +160,7 @@ local function runMoleGate(n: Nest, mole: Model)
 				state = "wrong"
 				local molePos = (mole.PrimaryPart :: BasePart).Position
 				mole:PivotTo(mole:GetPivot() + Vector3.new(0, 2, 0))
-				for _, p in playersInside(n) do bonk(p, molePos, n, "Oops, wrong order! Watch the lights again 👀") end
+				for _, p in playersInside(n) do bonk(p, molePos, n, "Oops, wrong order! Watch the lights again 👀", "wrong") end
 				task.delay(0.6, function() mole:PivotTo(mole:GetPivot() - Vector3.new(0, 2, 0)) end)
 			elseif #pressed == #seq then
 				state = "solved"
@@ -241,6 +246,8 @@ local function buildNest(i: number, d: Config.NestDef): Nest
 		for k, off in { Vector3.new(-4, 0, -4), Vector3.new(4, 0, -4), Vector3.new(-4, 0, 4), Vector3.new(4, 0, 4) } do
 			local pad = Models.part({ size = Vector3.new(3, 0.4, 3), color = PAD_COLORS[k], cf = at * CFrame.new(off + Vector3.new(0, 0.2, 0)), collide = false }, folder)
 			pad.CanTouch = true
+			pad.Name = `Pad{k}`
+			pad:SetAttribute("Note", k) -- which tone (Config.MOLE.notes)
 			table.insert(n.pads, pad)
 		end
 		local mole = Models.mole(at * CFrame.new(0, 1, 4.6) * CFrame.Angles(0, math.pi, 0))
