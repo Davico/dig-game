@@ -16,9 +16,10 @@ function EchoRules.canTake(state: string): boolean
 	return state == "bell" or state == "sniff"
 end
 
--- a bell can make it fly there (resting after a chase or noticing a theft, it does not listen)
+-- a bell can make it fly there. Not while it notices a theft, nor after a chase (❓, flying home, resting): the rest
+-- after a chase is a calm moment, and a bell can't skip it
 function EchoRules.hearsBells(state: string): boolean
-	return state ~= "nap" and state ~= "alert"
+	return state ~= "nap" and state ~= "alert" and state ~= "confused" and state ~= "return"
 end
 
 -- someone this far (studs, sideways) from the egg is near it

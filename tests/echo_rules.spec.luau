@@ -9,9 +9,10 @@ case("the egg can be taken only in bell or sniff", function()
 	for _, s in { "bell", "sniff" } do eq(R.canTake(s), true, s) end
 	for _, s in { "rest", "warn", "back", "alert", "chase", "confused", "return", "nap" } do eq(R.canTake(s), false, s) end
 end)
-case("bells work unless it rests after a chase or just noticed its egg is gone", function()
-	eq(R.hearsBells("rest"), true, "rest"); eq(R.hearsBells("chase"), true, "chase pulls it back")
-	eq(R.hearsBells("nap"), false, "nap"); eq(R.hearsBells("alert"), false, "alert")
+case("bells work unless it just noticed its egg is gone, or a chase is over (going home, resting)", function()
+	eq(R.hearsBells("rest"), true, "rest"); eq(R.hearsBells("warn"), true, "warn"); eq(R.hearsBells("back"), true, "back")
+	eq(R.hearsBells("chase"), true, "chase pulls it back")
+	for _, s in { "nap", "alert", "confused", "return" } do eq(R.hearsBells(s), false, s) end
 end)
 case("near the egg: a warning first, then a push", function()
 	eq(R.nearEgg(cfg, cfg.warnRadius - 0.1), true, "near"); eq(R.nearEgg(cfg, cfg.warnRadius), false, "at the edge")
