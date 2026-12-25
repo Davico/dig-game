@@ -21,15 +21,16 @@ export type World = {
 local GuideTarget = {}
 GuideTarget.UP = 20 -- studs: "straight up" is a point this far above us
 
--- onboarding nests are the badger ones (goal 3 text talks about the badger)
-local function pickNest(w: World): (Vector3?, number?)
+-- the nearest nest of this kind with an egg (onboarding: the badger ones, goal 3 talks about the badger;
+-- goal 8: Echo's). Sticks to the nest it pointed at last time while that one still has its egg.
+local function pickNest(w: World, kind: string): (Vector3?, number?)
 	for _, n in w.nests do
-		if n.index == w.stickyNest and n.hasEgg and n.kind == "badger" then return n.pos, n.index end
+		if n.index == w.stickyNest and n.hasEgg and n.kind == kind then return n.pos, n.index end
 	end
 	local best: NestInfo? = nil
 	local bestD = math.huge
 	for _, n in w.nests do
-		if n.hasEgg and n.kind == "badger" then
+		if n.hasEgg and n.kind == kind then
 			local d = (n.pos - w.me).Magnitude
 			if d < bestD then best, bestD = n, d end
 		end
@@ -57,11 +58,16 @@ function GuideTarget.pick(w: World): (Vector3?, number?)
 		return if w.inField then nil else w.pit, nil
 	end
 	-- goal 4 without an egg: it was dropped and went back, so go get one again
-	if goal == 2 or goal == 3 or goal == 4 then return pickNest(w) end
+	if goal == 2 or goal == 3 or goal == 4 then return pickNest(w, "badger") end
 	if goal == 5 then
 		return incubator(w, function(i) return i.ready end) or incubator(w, function(i) return i.hasEgg end), nil
 	end
-	if goal == 6 then return w.shop, nil end
+	if goal == 6 or goal == 7 then return w.shop, nil end
+	if goal == 8 then
+		local ready = incubator(w, function(i) return i.ready end)
+		if ready then return ready, nil end -- an egg to open first: one thing at a time
+		return pickNest(w, "echo")
+	end
 	-- onboarding done: only point when there is something to do right now
 	return incubator(w, function(i) return i.ready end), nil
 end

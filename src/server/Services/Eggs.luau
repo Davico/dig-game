@@ -167,6 +167,7 @@ local function placeEgg(player: Player)
 			player:SetAttribute("Carrying", nil)
 			refreshIncubator(player, slot)
 			Goals.done(player, 4)
+			if c.egg == "crystal" then Goals.crystalHome(player) end
 			Goals.toast(player, "The egg is warming up... 🔥 Open it when the timer ends!", Color3.fromRGB(255, 220, 120))
 			return
 		end

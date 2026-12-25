@@ -16,6 +16,8 @@ local function world(t)
 			{ index = 1, pos = v3(-30, -18, -30), hasEgg = true, kind = "badger" },
 			{ index = 2, pos = v3(22, -22, -22), hasEgg = true, kind = "badger" },
 			{ index = 5, pos = v3(5, -54, -30), hasEgg = true, kind = "mole" },
+			{ index = 8, pos = v3(-2, -102, -2), hasEgg = true, kind = "echo" },
+			{ index = 9, pos = v3(30, -106, -6), hasEgg = true, kind = "echo" },
 		},
 	}
 end
@@ -71,8 +73,15 @@ case("goal 5: a ready incubator first, else one with an egg", function()
 end)
 case("goal 6: the shop; after onboarding only a ready egg", function()
 	eq(G.pick(world({ goal = 6 })), SHOP, "shop")
-	eq(G.pick(world({ goal = 7 })), nil, "nothing to do")
-	eq(G.pick(world({ goal = 7, incubators = { { pos = v3(81, 2, -9), hasEgg = true, ready = true } } })), v3(81, 2, -9), "ready egg")
+	eq(G.pick(world({ goal = 9 })), nil, "nothing to do")
+	eq(G.pick(world({ goal = 9, incubators = { { pos = v3(81, 2, -9), hasEgg = true, ready = true } } })), v3(81, 2, -9), "ready egg")
+end)
+case("goal 7 points at the shop, goal 8 at the nearest Echo nest (a ready egg first)", function()
+	eq(G.pick(world({ goal = 7 })), SHOP, "shop")
+	eq(G.pick(world({ goal = 8, me = v3(0, 3, 0) })), v3(-2, -102, -2), "nearest Echo nest")
+	local inc = { { pos = v3(81, 2, -9), hasEgg = true, ready = true } }
+	eq(G.pick(world({ goal = 8, incubators = inc })), v3(81, 2, -9), "open the ready egg first")
+	eq(G.pick(world({ goal = 9 })), nil, "after goal 8: nothing to do")
 end)
 case("Echo chases us in the crystal layer: straight up; out of the crystals: home again", function()
 	local me = v3(0, -100, 0)

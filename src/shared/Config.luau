@@ -220,6 +220,8 @@ Config.GOALS = {
 	"Bring the egg to your incubator 🏠",
 	"Wait for it... then OPEN your egg! ✨",
 	"Buy a better shovel and dig deeper for Cave Eggs! ⛏️",
+	"Get the Iron Shovel 💰 to dig Crystal 💎",
+	"Bring a Crystal Egg home from deep down 💎🏠",
 }
 -- the goal bar while carrying an egg, and on goal 4 after the egg was dropped (it went back to its nest)
 Config.GOAL_CARRYING = "🥚 Bring the egg to your plot 🏠"

@@ -108,6 +108,7 @@ local function setupShop(player: Player)
 		giveTools(player)
 		promptText(prompt, data.shovel)
 		Goals.done(player, 6)
+		Goals.settle(player) -- the Iron Shovel finishes goal 7
 		Net.get("Fx"):FireClient(player, "buy")
 		Goals.toast(player, `New {nextDef.name}! Dig faster and deeper ⛏️`, Color3.fromRGB(140, 255, 150))
 	end)
