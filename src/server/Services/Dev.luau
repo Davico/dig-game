@@ -5,6 +5,7 @@
 --   /shovel 3        get that shovel (Config.SHOVELS index, 1..4)
 --   /crystal         jump into an Echo chamber (/crystal 2: the second one), in the corner without a bell
 --   /pets crystal    get all five pets of an egg (grass, clay, crystal)
+--   /soundtest       play every sound in turn, with its name, id and whether it loaded (SoundTest on the client)
 -- Allowed in Studio, or in a live server for the game's owner (game.CreatorId).
 -- A TextChatCommand runs on the server and works from the phone chat too; it is never shown to others.
 local Players = game:GetService("Players")
@@ -13,6 +14,7 @@ local TextChatService = game:GetService("TextChatService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
 local Grid = require(Shared.Grid)
+local Net = require(Shared.Net)
 local Data = require(script.Parent.Data)
 local Goals = require(script.Parent.Goals)
 local Eggs = require(script.Parent.Eggs)
@@ -120,6 +122,8 @@ commands["/pets"] = function(player, arg)
 	Pets.refresh(player)
 	Goals.toast(player, `🐾 +{n} {Config.EGGS[egg].name} pets`, INFO)
 end
+
+commands["/soundtest"] = function(player) Net.get("SoundTest"):FireClient(player) end
 
 -- run a chat command (the whole message); false if it is not one of ours or the player may not use it
 function Dev.handle(player: Player, text: string): boolean

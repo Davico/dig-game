@@ -42,13 +42,30 @@ case("the badger's wake call plays faster and fits in the warning before its eye
 	eq(C.SOUNDS.badger_wake.pitch, 1.3, "pitch")
 	if C.BADGER.warn < 0.6 then error(`warning too short to hear: {C.BADGER.warn}`) end
 end)
-case("reveal sounds get a little higher with each rarity", function()
-	local last = 0
+case("reveal sounds that share one jingle get a little higher with each rarity; an own jingle plays as uploaded", function()
+	local last: { [string]: number } = {}
 	for _, r in C.RARITIES do
-		local p = C.SOUNDS["reveal_" .. r.id].pitch or 1
-		if p <= last then error(`reveal_{r.id} pitch {p} not above {last}`) end
-		last = p
+		local s = C.SOUNDS["reveal_" .. r.id]
+		local p = s.pitch or 1
+		if last[s.id] and p <= last[s.id] then error(`reveal_{r.id} pitch {p} not above {last[s.id]} (same jingle)`) end
+		last[s.id] = p
 	end
+	eq(C.SOUNDS.reveal_epic.pitch, 1, "epic as uploaded")
+	eq(C.SOUNDS.reveal_legendary.pitch, 1, "legendary as uploaded")
+	if C.SOUNDS.reveal_epic.id == C.SOUNDS.reveal_legendary.id then error("epic and legendary share a jingle") end
+end)
+case("guard, shop and egg sounds are loud enough for a phone speaker", function()
+	for _, n in { "mole_note", "mole_wrong", "cage_open", "buy", "echo_bell", "echo_sniff", "echo_alert", "echo_boop" } do
+		local v = C.SOUNDS[n].volume
+		if v < 1 or v > 1.1 then error(`{n}: volume {v}, want 1..1.1`) end
+	end
+end)
+case("long dig hits fade out quickly when the next one starts", function()
+	for _, n in { "dig_clay", "dig_crystal", "dig_blocked" } do
+		local cut = C.SOUNDS[n].cut
+		if not cut or cut <= 0 or cut > 0.2 then error(`{n}: cut {cut}`) end
+	end
+	eq(C.SOUNDS.dig_blocked.pitch, 0.7, "tonk is lower")
 end)
 case("the chosen Creator Store ids are in place", function()
 	eq(C.SOUNDS.dig_grass.id, "9118684997", "dig_grass")
@@ -59,6 +76,18 @@ case("the chosen Creator Store ids are in place", function()
 	eq(C.SOUNDS.badger_wake.id, "9113629517", "badger_wake")
 	eq(C.SOUNDS.badger_caught.id, "9113854411", "badger_caught")
 	eq(C.SOUNDS.reveal_common.id, "9116421827", "reveal_common")
+	local chosen = {
+		echo_bell = "9116224192", echo_sniff = "9119305012", echo_alert = "9125848334", echo_boop = "9113854393",
+		dig_crystal = "9119938301", dig_clay = "9118608006", dig_blocked = "9118608006",
+		mole_note = "9120288444", mole_wrong = "9113864676", egg_take = "9126072027", cage_open = "9125646918",
+		buy = "9113728756", reveal_epic = "9125646934", reveal_legendary = "9114898840",
+	}
+	for n, id in chosen do eq(C.SOUNDS[n].id, id, n) end
+end)
+case("no sound is silent any more", function()
+	for n, s in C.SOUNDS do
+		if s.id == "" then error(`{n} has no id`) end
+	end
 end)
 case("every layer pays coins (bedrock 0)", function()
 	for _, l in C.LAYERS do

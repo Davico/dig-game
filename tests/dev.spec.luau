@@ -1,6 +1,6 @@
 -- source: src/server/Services/Dev.luau
 -- with: src/shared/Config.luau
--- Dev commands: who may use them, that a reset refreshes everything around the save, and /coins /shovel /crystal /pets.
+-- Dev commands: who may use them, that a reset refreshes everything around the save, and /coins /shovel /crystal /pets /soundtest.
 local calls: { string } = {}
 local function rec(name) return function() table.insert(calls, name) end end
 local save = { coins = 0, shovel = 1, pets = {}, hatched = 0 }
@@ -16,12 +16,14 @@ local studio = false
 local Enum = { CreatorType = { User = "User", Group = "Group" } }
 local Config = loadWith("src/shared/Config.luau", configEnv())
 local Grid = { toWorld = function(x, y, z) return v3(x, y, z) end }
+local fired: { any } = {}
+local Net = { get = function(name) return { FireClient = function(_, p) table.insert(fired, { name, p }) end } end }
 local game = {
 	CreatorId = 1001,
 	CreatorType = Enum.CreatorType.User,
 	GetService = function(_, name)
 		if name == "RunService" then return { IsStudio = function() return studio end } end
-		if name == "ReplicatedStorage" then return { Shared = { Config = { __m = Config }, Grid = { __m = Grid } } } end
+		if name == "ReplicatedStorage" then return { Shared = { Config = { __m = Config }, Grid = { __m = Grid }, Net = { __m = Net } } } end
 		return {}
 	end,
 }
@@ -108,5 +110,14 @@ case("/crystal: into an Echo chamber's top row, over the corner without a bell",
 	Dev.handle(player, "/crystal")
 	eq(root.CFrame.Position, v3(first.ix + 2, first.iy - 2, first.iz + 2), "teleported")
 	studio = false
+end)
+case("/soundtest: tells only that player's client to run it; refused for others in a live server", function()
+	studio = true
+	table.clear(fired)
+	eq(Dev.handle(other, "/soundtest"), true, "handled")
+	eq(#fired, 1, "fired once"); eq(fired[1][1], "SoundTest", "remote"); eq(fired[1][2], other, "to the player")
+	studio = false
+	table.clear(fired)
+	eq(Dev.handle(other, "/soundtest"), false, "refused"); eq(#fired, 0, "not fired")
 end)
 finish()

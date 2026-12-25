@@ -3,8 +3,10 @@
 -- Each name has a few reusable voices (2D for our own actions, 3D at a place for the world; fewer on phones);
 -- all of them go through one SoundGroup at Config.SFX_VOLUME, so the sound button can mute everything at once.
 -- World sounds farther than Config.FX.soundRadius from the camera are not played at all.
+-- A name with `cut` fades out its other voices when a new one starts, so long hits do not pile up.
 local ContentProvider = game:GetService("ContentProvider")
 local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
@@ -24,6 +26,7 @@ group.Parent = SoundService
 type Voices = { list: { Sound }, next: number }
 local flat: { [string]: Voices } = {} -- 2D
 local placed: { [string]: Voices } = {} -- 3D, each Sound in its own Attachment
+local fading: { [Sound]: Tween } = {}
 
 local function newSound(name: string, id: string, parent: Instance): Sound
 	local s = Instance.new("Sound")
@@ -38,7 +41,7 @@ local function newSound(name: string, id: string, parent: Instance): Sound
 end
 
 -- the next voice for this name, made the first time it is needed and reused after that
-local function voice(name: string, def: Config.SoundDef, id: string, at: Vector3?): Sound
+local function voice(name: string, def: Config.SoundDef, id: string, at: Vector3?): (Sound, Voices)
 	local pools = if at then placed else flat
 	local vs: Voices = pools[name] or { list = {}, next = 1 }
 	pools[name] = vs
@@ -58,7 +61,30 @@ local function voice(name: string, def: Config.SoundDef, id: string, at: Vector3
 	vs.next = vs.next % max + 1
 	local sound = s :: Sound
 	if at then ((sound.Parent :: Attachment)).WorldPosition = at :: Vector3 end
-	return sound
+	return sound, vs
+end
+
+local function stopFade(s: Sound)
+	local t = fading[s]
+	if not t then return end
+	fading[s] = nil
+	t:Cancel()
+end
+
+-- turn down every other voice still playing in `time` seconds, then stop it
+local function cutOthers(vs: Voices, keep: Sound, time: number)
+	for _, s in vs.list do
+		if s ~= keep and s.IsPlaying and not fading[s] then
+			local t = TweenService:Create(s, TweenInfo.new(time, Enum.EasingStyle.Linear), { Volume = 0 })
+			fading[s] = t
+			t.Completed:Connect(function(state: Enum.PlaybackState)
+				if fading[s] ~= t then return end
+				fading[s] = nil
+				if state == Enum.PlaybackState.Completed then s:Stop() end
+			end)
+			t:Play()
+		end
+	end
 end
 
 export type PlayOpts = { at: Vector3?, pitch: number?, volume: number? }
@@ -73,11 +99,13 @@ function Sfx.play(name: string, opts: PlayOpts?)
 	local at = o.at
 	local camera = workspace.CurrentCamera
 	if at and camera and not FxBudget.near((camera.CFrame.Position - at).Magnitude, Config.FX.soundRadius) then return end
-	local s = voice(name, def, id :: string, at)
+	local s, vs = voice(name, def, id :: string, at)
+	stopFade(s)
 	s.Volume = def.volume * (o.volume or 1)
 	s.PlaybackSpeed = (def.pitch or 1) * (o.pitch or 1)
 	s.TimePosition = 0
 	s:Play()
+	if def.cut then cutOthers(vs, s, def.cut) end
 end
 
 -- a looping sound on a part (snoring); call the returned function to stop it

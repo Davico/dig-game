@@ -179,38 +179,40 @@ Config.PLOT_RADIUS = 92
 -- sound effects. id: a Creator Store number, "rbxassetid://…" or "rbxasset://…"; "" = silent (no error).
 -- volume: Roblox Sound.Volume (0..10, 1 = the file as uploaded); pitch: playback speed (default 1);
 -- voices: how many may play at once (default 2).
+-- cut: for sounds longer than the time between two hits: when one starts, the others of that name still playing
+-- fade out in this many seconds, so they do not pile up.
 -- Every sound also goes through one SoundGroup at SFX_VOLUME (0 when the sound button mutes), so phones are loud enough.
 -- Digging and coins repeat all the time, so they stay quieter than the one-off sounds. Pet income has no sound on purpose.
 Config.SFX_VOLUME = 1.5
-export type SoundDef = { id: string, volume: number, pitch: number?, voices: number? }
-local REVEAL_JINGLE = "9116421827" -- until each rarity has its own jingle: the common one, a little higher per tier
+export type SoundDef = { id: string, volume: number, pitch: number?, voices: number?, cut: number? }
+local REVEAL_JINGLE = "9116421827" -- common, uncommon, rare: one jingle, a little higher per tier; epic and legendary have their own
 Config.SOUNDS = {
 	dig_grass = { id = "9118684997", volume = 0.9, voices = 3 },
 	dig_dirt = { id = "9118598279", volume = 0.9, voices = 3 },
-	dig_clay = { id = "", volume = 0.9, voices = 3 },
-	dig_crystal = { id = "", volume = 0.9, voices = 3 },
-	dig_blocked = { id = "", volume = 0.9 },
+	dig_clay = { id = "9118608006", volume = 0.9, voices = 3, cut = 0.08 },
+	dig_crystal = { id = "9119938301", volume = 0.9, voices = 3, cut = 0.08 },
+	dig_blocked = { id = "9118608006", volume = 0.9, pitch = 0.7, cut = 0.08 }, -- the clay hit, lower: "tonk"
 	block_break = { id = "9118598973", volume = 1.2, voices = 3 },
 	coin = { id = "130378474223829", volume = 0.7, voices = 3 },
-	egg_take = { id = "", volume = 1.1 },
+	egg_take = { id = "9126072027", volume = 1.1 },
 	badger_snore = { id = "9113861981", volume = 0.9 },
 	badger_wake = { id = "9113629517", volume = 1.3, pitch = 1.3 }, -- higher: funnier, and done before the eyes open
 	badger_caught = { id = "9113854411", volume = 1.2 },
-	mole_note = { id = "", volume = 0.5, voices = 3 },
-	mole_wrong = { id = "", volume = 0.5 },
-	cage_open = { id = "", volume = 0.6 },
-	echo_bell = { id = "", volume = 0.8 },
-	echo_sniff = { id = "", volume = 0.8 },
-	echo_alert = { id = "", volume = 1 },
-	echo_boop = { id = "", volume = 1 },
+	mole_note = { id = "9120288444", volume = 1, voices = 3 },
+	mole_wrong = { id = "9113864676", volume = 1.1 },
+	cage_open = { id = "9125646918", volume = 1.1 },
+	echo_bell = { id = "9116224192", volume = 1.1 },
+	echo_sniff = { id = "9119305012", volume = 1 },
+	echo_alert = { id = "9125848334", volume = 1.1 },
+	echo_boop = { id = "9113854393", volume = 1 },
 	egg_shake = { id = "rbxasset://sounds/clickfast.wav", volume = 1.1 },
 	egg_crack = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 1.1 },
 	reveal_common = { id = REVEAL_JINGLE, volume = 1.1 },
 	reveal_uncommon = { id = REVEAL_JINGLE, volume = 1.1, pitch = 1.06 },
 	reveal_rare = { id = REVEAL_JINGLE, volume = 1.1, pitch = 1.12 },
-	reveal_epic = { id = REVEAL_JINGLE, volume = 1.1, pitch = 1.19 },
-	reveal_legendary = { id = REVEAL_JINGLE, volume = 1.1, pitch = 1.26 },
-	buy = { id = "", volume = 0.6 },
+	reveal_epic = { id = "9125646934", volume = 1.1, pitch = 1 },
+	reveal_legendary = { id = "9114898840", volume = 1.1, pitch = 1 },
+	buy = { id = "9113728756", volume = 1 },
 } :: { [string]: SoundDef }
 
 -- onboarding: what to do next is always on screen

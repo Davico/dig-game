@@ -32,4 +32,35 @@ function SfxRules.moleNote(i: number, notes: { number }): number
 	return notes[i] or 1
 end
 
+-- /soundtest: every sound, by name in a fixed order
+function SfxRules.testOrder(sounds: { [string]: any }): { string }
+	local names = {}
+	for n in sounds do table.insert(names, n) end
+	table.sort(names)
+	return names
+end
+
+SfxRules.TEST_GAP, SfxRules.TEST_MAX = 0.4, 3
+-- seconds until the next sound: this one at its speed (1 s if its length is unknown), at most TEST_MAX, then a gap
+function SfxRules.testWait(length: number, pitch: number): number
+	local t = if length > 0 then length / math.max(pitch, 0.1) else 1
+	return math.min(t, SfxRules.TEST_MAX) + SfxRules.TEST_GAP
+end
+
+-- what the test says about one sound: id "" is silent on purpose, otherwise loaded or not
+function SfxRules.testStatus(id: string, loaded: boolean): string
+	if id == "" then return "🔇 no id" end
+	return if loaded then "✅ loaded" else "❌ NOT loaded"
+end
+
+function SfxRules.testLine(i: number, n: number, name: string, id: string, status: string): string
+	return `🔊 {i}/{n}  {name}\n{if id == "" then "-" else id}\n{status}`
+end
+
+-- the last line: which names did not load (those without an id too)
+function SfxRules.testSummary(failed: { string }): string
+	if #failed == 0 then return "✅ All sounds loaded" end
+	return `❌ Not loaded ({#failed}):\n{table.concat(failed, ", ")}`
+end
+
 return SfxRules

@@ -4,7 +4,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 -- Fx: server -> one player, a sound cue ("buy", "caught", "wrong"); SetMuted: client -> server, the sound button
-local NAMES = { "Dig", "PlaceLadder", "Reveal", "Toast", "Hover", "Home", "Fx", "SetMuted" }
+-- SoundTest: server -> one player, the /soundtest dev command
+local NAMES = { "Dig", "PlaceLadder", "Reveal", "Toast", "Hover", "Home", "Fx", "SetMuted", "SoundTest" }
 -- effects only: losing one now and then is fine, and they never wait behind other messages
 local UNRELIABLE = { "DigFx" }
 

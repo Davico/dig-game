@@ -35,4 +35,26 @@ case("the four mole pads play four notes from one sound", function()
 	for i, n in notes do eq(R.moleNote(i, notes), n, `pad {i}`) end
 	eq(R.moleNote(9, notes), 1, "unknown pad")
 end)
+case("/soundtest: every name once, in a fixed order", function()
+	local order = R.testOrder({ buy = {}, coin = {}, egg_take = {}, block_break = {} })
+	eq(table.concat(order, ","), "block_break,buy,coin,egg_take", "sorted")
+end)
+case("/soundtest waits for the sound at its speed, never too long, unknown length 1 s", function()
+	eq(R.testWait(1, 1), 1 + R.TEST_GAP, "1 s")
+	eq(R.testWait(1, 2), 0.5 + R.TEST_GAP, "faster")
+	eq(R.testWait(20, 1), R.TEST_MAX + R.TEST_GAP, "long")
+	eq(R.testWait(0, 1), 1 + R.TEST_GAP, "unknown")
+end)
+case("/soundtest shows name, id and status; the end lists what did not load", function()
+	eq(R.testStatus("", false), "🔇 no id", "no id")
+	eq(R.testStatus("123", true), "✅ loaded", "loaded")
+	eq(R.testStatus("123", false), "❌ NOT loaded", "failed")
+	local line = R.testLine(3, 26, "buy", "9113728756", "✅ loaded")
+	for _, part in { "3/26", "buy", "9113728756", "✅ loaded" } do
+		if not string.find(line, part, 1, true) then error(`line has no {part}: {line}`) end
+	end
+	eq(R.testSummary({}), "✅ All sounds loaded", "all")
+	local s = R.testSummary({ "buy", "coin (no id)" })
+	if not string.find(s, "buy, coin (no id)", 1, true) or not string.find(s, "(2)", 1, true) then error(s) end
+end)
 finish()
