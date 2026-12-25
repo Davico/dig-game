@@ -99,7 +99,24 @@ Config.NESTS = {
 	{ kind = "mole", egg = "clay", ix = 17, iy = 14, iz = 15 },
 } :: { NestDef }
 Config.EGG_RESPAWN = 45
-Config.BADGER = { sleepMin = 3.5, sleepMax = 6, warn = 0.8, awakeMin = 1.6, awakeMax = 2.6, moveTolerance = 2.5, push = 70 }
+-- the badger. Asleep, then awake for a while: who moves inside the nest is pushed out, but an egg carrier is chased.
+--   react: seconds after the eyes open before moving counts; headStart: the ❗ moment before it runs
+--   speedStart/speedGain/speedMax: chase speed in studs/s (start, gain per second, top; CARRY_SPEED is 12)
+--   firstEggSpeed: top speed while the player has not hatched any egg yet (a beginner can always get away)
+--   chaseTime: seconds before it gives up; leash: it gives up when you are this many cells from the nest
+--   giveUpAbove/aboveHold: you are this many blocks above it, where it cannot walk, for this long (a ladder)
+--   catchRange: studs sideways for a bonk; catchHeight/catchBelow: your feet at most this much above / below its feet
+--   repath: seconds between path updates; confused: seconds of ❓; returnSpeed: walking home
+Config.BADGER = {
+	sleepMin = 3.5, sleepMax = 6, warn = 0.8, awakeMin = 1.6, awakeMax = 2.6, moveTolerance = 2.5, push = 70,
+	react = 0.5, headStart = 1,
+	speedStart = 11, speedGain = 1.5, speedMax = 14, firstEggSpeed = 11,
+	chaseTime = 10, leash = 14, giveUpAbove = 2, aboveHold = 0.5,
+	catchRange = 4, catchHeight = 3, catchBelow = 2,
+	repath = 0.25, confused = 1.5, returnSpeed = 8,
+}
+-- how nest guards move (Guard/Walker): falling speed in studs/s
+Config.GUARD = { fallSpeed = 30 }
 -- notes: the four pad tones are one sound (mole_note) played at these speeds (red, blue, yellow, green)
 Config.MOLE = { seqLength = 3, flash = 0.55, open = 25, notes = { 1, 1.26, 1.5, 2 } }
 
@@ -152,5 +169,7 @@ Config.GOALS = {
 -- the goal bar while carrying an egg, and on goal 4 after the egg was dropped (it went back to its nest)
 Config.GOAL_CARRYING = "🥚 Bring the egg to your plot 🏠"
 Config.GOAL_EGG_DROPPED = "Get the egg again! 🥚"
+-- the goal bar while a badger chases you (the arrow still points at your plot)
+Config.GOAL_CHASED = "RUN! Climb a ladder! 🪜"
 
 return Config

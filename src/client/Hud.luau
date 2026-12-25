@@ -45,8 +45,9 @@ local function maxText(t: TextLabel, size: number)
 	c.Parent = t
 end
 
--- what the goal bar says right now: carrying an egg and a dropped egg come before the saved goal
+-- what the goal bar says right now: being chased, carrying an egg and a dropped egg come before the saved goal
 local function goalLine(): string?
+	if player:GetAttribute("Chased") == true then return Config.GOAL_CHASED end
 	if player:GetAttribute("Carrying") ~= nil then return Config.GOAL_CARRYING end
 	local n = player:GetAttribute("Goal") :: number?
 	if n == 4 then return Config.GOAL_EGG_DROPPED end -- goal 4 without an egg: it was dropped
@@ -92,6 +93,7 @@ function Hud.start(): ScreenGui
 	end
 	player:GetAttributeChangedSignal("Goal"):Connect(showGoal)
 	player:GetAttributeChangedSignal("Carrying"):Connect(showGoal)
+	player:GetAttributeChangedSignal("Chased"):Connect(showGoal)
 	showGoal()
 
 	-- coins (top left, under the Roblox top bar: the joystick lives bottom left)

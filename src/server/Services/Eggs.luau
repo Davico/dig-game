@@ -62,7 +62,7 @@ local function take(player: Player, n: Nests.Nest)
 	weld.Parent = core
 	model.Parent = char
 	carrying[player] = { egg = n.def.egg, nest = n, model = model }
-	Nests.eggTaken(n)
+	Nests.eggTaken(n, player)
 	setSpeed(player, true)
 	player:SetAttribute("Carrying", n.def.egg)
 	Goals.done(player, 3)

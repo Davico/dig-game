@@ -136,7 +136,9 @@ function Models.nestRing(parent: Instance, at: CFrame, color: Color3)
 	end
 end
 
-function Models.badger(at: CFrame): (Model, Part, Part)
+-- the badger: only its body is anchored, everything else is welded to it, so moving the body moves it all
+-- (the server moves only that part, clients smooth it). Brows: hidden, shown when it is angry (chasing).
+function Models.badger(at: CFrame): (Model, Part, Part, { Part })
 	local m = Instance.new("Model")
 	m.Name = "Badger"
 	local grey, white, black = Color3.fromRGB(120, 120, 130), Color3.fromRGB(245, 245, 245), Color3.fromRGB(35, 35, 45)
@@ -150,9 +152,25 @@ function Models.badger(at: CFrame): (Model, Part, Part)
 	lids.Name = "Lids"
 	local eyes = Models.part({ size = Vector3.new(1.8, 0.55, 0.2), color = Color3.fromRGB(255, 240, 120), cf = at * CFrame.new(0, 1.05, -4.45), material = Enum.Material.Neon, transparency = 1 }, m)
 	eyes.Name = "Eyes"
+	local brows = {}
+	for _, side in { -1, 1 } do
+		local brow = Models.part({ size = Vector3.new(0.9, 0.18, 0.2), color = black, cf = at * CFrame.new(side * 0.5, 1.55, -4.5) * CFrame.Angles(0, 0, side * 0.45), transparency = 1 }, m)
+		brow.Name = "Brow"
+		table.insert(brows, brow)
+	end
 	m.PrimaryPart = body
 	head.Name = "Head"
-	return m, lids, eyes
+	for _, p in m:GetChildren() do
+		if p:IsA("BasePart") and p ~= body then
+			p.Anchored = false
+			p.Massless = true
+			local w = Instance.new("WeldConstraint")
+			w.Part0, w.Part1 = body, p
+			w.Parent = p
+		end
+	end
+	m:AddTag("Guard") -- clients smooth its movement (GuardView)
+	return m, lids, eyes, brows
 end
 
 function Models.mole(at: CFrame): Model
