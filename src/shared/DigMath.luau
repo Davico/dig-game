@@ -2,7 +2,7 @@
 -- Shovel math shared by the server (what really happens) and the client (instant feedback before the server answers).
 -- Pure: no Roblox calls, so tests/dig_math.spec.luau runs it in the Luau CLI.
 
-export type LayerLike = { hardness: number, coins: number }
+export type LayerLike = { hardness: number, coins: number, minShovel: number? }
 
 local DigMath = {}
 DigMath.STAGES = 3
@@ -21,6 +21,17 @@ function DigMath.predict(serverDamage: number, localDamage: number, power: numbe
 	damage += power
 	local broke = damage >= hardness
 	return damage, if broke then DigMath.STAGES else DigMath.stage(damage, hardness), broke
+end
+
+-- this shovel (its Config.SHOVELS index) can dig this layer at all
+function DigMath.canDig(layer: LayerLike, shovelLevel: number): boolean
+	return layer.hardness ~= math.huge and shovelLevel >= (layer.minShovel or 1)
+end
+
+-- the fixed pattern of glowing blocks: about one in `every`, the same after every field reset
+function DigMath.glows(ix: number, iy: number, iz: number, every: number): boolean
+	local h = bit32.bxor(ix * 73856093, iy * 19349663, iz * 83492791)
+	return h % every == 0
 end
 
 -- coins for breaking one block of this layer

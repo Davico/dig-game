@@ -22,6 +22,8 @@ local parts: { [number]: BasePart } = {}
 local ladders: { [Player]: { BasePart } } = {}
 local digRate: { [Player]: TokenBucket.Bucket } = {}
 local reserved: { [number]: boolean } = {} -- chamber cells (nests): stay air on every reset
+local warnedAt: { [Player]: number } = {} -- the last "too hard" message: at most one every WARN_GAP seconds
+local WARN_GAP = 2.5
 local resetCallbacks: { () -> () } = {}
 
 local digFx = Net.unreliable("DigFx")
@@ -58,6 +60,10 @@ local function makeBlock(ix: number, iy: number, iz: number)
 	p.Size = Vector3.new(B, B, B)
 	p.CFrame = CFrame.new(Grid.toWorld(ix, iy, iz))
 	p.Color = ((ix + iy + iz) % 2 == 0) and layer.color or layer.color2
+	if layer.glow and DigMath.glows(ix, iy, iz, Config.CRYSTAL.glowEvery) then
+		p.Color = Config.CRYSTAL.glowColor
+		p:SetAttribute("Glow", true) -- clients add shards and a light nearby (CrystalGlow)
+	end
 	p.Material = layer.material
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
@@ -144,8 +150,16 @@ local function onDig(player: Player, ix: any, iy: any, iz: any)
 	local d = Data.get(player)
 	if not d then return end
 	local layer = Grid.layerAt(iy)
-	if layer.hardness == math.huge then
-		Goals.toast(player, "Bedrock! Nothing can dig through this... yet 🔒")
+	if not DigMath.canDig(layer, d.shovel) then
+		if now - (warnedAt[player] or -math.huge) >= WARN_GAP then
+			warnedAt[player] = now
+			if layer.hardness == math.huge then
+				Goals.toast(player, "Bedrock! Nothing can dig through this... yet 🔒")
+			else
+				local need = Config.SHOVELS[layer.minShovel or 1]
+				Goals.toast(player, `💎 Too hard! You need an {need.name} ⛏️`)
+			end
+		end
 		return
 	end
 	local power = Config.SHOVELS[d.shovel].power
@@ -239,6 +253,7 @@ function Dig.start()
 	Net.get("PlaceLadder").OnServerEvent:Connect(onLadder)
 	Players.PlayerRemoving:Connect(function(p)
 		digRate[p] = nil
+		warnedAt[p] = nil
 	end)
 	task.spawn(function()
 		while true do

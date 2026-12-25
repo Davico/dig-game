@@ -10,7 +10,7 @@ function SfxRules.normalize(id: string): string?
 	return id
 end
 
-local DIG: { [string]: string } = { Grass = "dig_grass", Dirt = "dig_dirt", Clay = "dig_clay" }
+local DIG: { [string]: string } = { Grass = "dig_grass", Dirt = "dig_dirt", Clay = "dig_clay", Crystal = "dig_crystal" }
 -- the hit sound for a layer; anything we cannot dig (bedrock) goes "tonk"
 function SfxRules.digSound(layerName: string): string
 	return DIG[layerName] or "dig_blocked"

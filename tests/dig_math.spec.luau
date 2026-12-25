@@ -42,4 +42,25 @@ case("coins come from the layer", function()
 	eq(M.coins({ hardness = 1, coins = 1 }), 1, "grass")
 	eq(M.coins({ hardness = 6, coins = 3 }), 3, "clay")
 end)
+case("canDig: the shovel must be strong enough, bedrock never", function()
+	local crystal = { hardness = 16, coins = 8, minShovel = 3 }
+	eq(M.canDig(crystal, 1), false, "wood"); eq(M.canDig(crystal, 2), false, "stone")
+	eq(M.canDig(crystal, 3), true, "iron"); eq(M.canDig(crystal, 4), true, "crystal")
+	eq(M.canDig({ hardness = 2, coins = 1 }, 1), true, "dirt with wood")
+	eq(M.canDig({ hardness = BEDROCK, coins = 0 }, 4), false, "bedrock")
+end)
+case("glows: a fixed pattern, about one block in `every`", function()
+	local n, total = 0, 0
+	for x = 0, 23 do
+		for z = 0, 23 do
+			for y = 20, 29 do
+				total += 1
+				if M.glows(x, y, z, 6) then n += 1 end
+				eq(M.glows(x, y, z, 6), M.glows(x, y, z, 6), "the same every time")
+			end
+		end
+	end
+	local share = n / total
+	if share < 1 / 9 or share > 1 / 4 then error(`share {share}`) end
+end)
 finish()

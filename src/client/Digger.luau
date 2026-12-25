@@ -70,12 +70,22 @@ local function cast(screen: Vector2): RaycastResult?
 	return workspace:Raycast(ray.Origin, ray.Direction * 200, params)
 end
 
-local function shovelPower(): number
+local function shovelLevel(): number
 	local char = player.Character
 	local tool = char and char:FindFirstChildOfClass("Tool")
 	local level = tool and tool:GetAttribute("Level") :: number?
-	local def = Config.SHOVELS[level or 1]
+	return level or 1
+end
+
+local function shovelPower(): number
+	local def = Config.SHOVELS[shovelLevel()]
 	return if def then def.power else 1
+end
+
+-- this shovel can dig this block at all (crystal needs an Iron Shovel, bedrock never breaks)
+local function diggable(part: BasePart): boolean
+	local iy = part:GetAttribute("iy") :: number?
+	return iy ~= nil and DigMath.canDig(Grid.layerAt(iy), shovelLevel())
 end
 
 local function rootPos(): Vector3?
@@ -90,6 +100,11 @@ local function predictHit(part: BasePart)
 	local layer = Grid.layerAt(iy)
 	local hardness = layer.hardness
 	local server = (part:GetAttribute("Damage") :: number?) or 0
+	if not DigMath.canDig(layer, shovelLevel()) then
+		-- "tonk", no cracks: the red box and the server's message say why
+		Sfx.play("dig_blocked", { pitch = SfxRules.hitPitch(0, math.random()) })
+		return
+	end
 	local damage, stage, broke = DigMath.predict(server, predicted[part] or 0, shovelPower(), hardness)
 	predicted[part] = damage
 	Sfx.play(SfxRules.digSound(layer.name), { pitch = SfxRules.hitPitch(stage, math.random()) })
@@ -303,7 +318,7 @@ function Digger.start()
 			if ix == nil then return end
 			local ok = inReach(part.Position)
 			box.Adornee = part
-			box.Color3 = ok and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(255, 90, 90)
+			box.Color3 = if ok and diggable(part :: BasePart) then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(255, 90, 90)
 			showKnownCracks(part :: BasePart)
 			if holding and ok and os.clock() - lastDig >= DIG_GAP then sendDig(part) end
 		elseif kind == "Ladder" then

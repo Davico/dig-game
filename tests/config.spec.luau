@@ -3,7 +3,7 @@
 local C = load(configEnv())
 
 local NAMES = {
-	"dig_grass", "dig_dirt", "dig_clay", "dig_blocked", "block_break", "coin", "egg_take",
+	"dig_grass", "dig_dirt", "dig_clay", "dig_crystal", "dig_blocked", "block_break", "coin", "egg_take",
 	"badger_snore", "badger_wake", "badger_caught", "mole_note", "mole_wrong", "cage_open",
 	"egg_shake", "egg_crack", "reveal_common", "reveal_uncommon", "reveal_rare", "reveal_epic", "reveal_legendary", "buy",
 }
@@ -31,7 +31,7 @@ case("one shared volume on top, never past the Roblox limit of 10", function()
 	end
 end)
 case("digging and coins stay quieter than a breaking block (they repeat all the time)", function()
-	for _, n in { "dig_grass", "dig_dirt", "dig_clay", "coin" } do
+	for _, n in { "dig_grass", "dig_dirt", "dig_clay", "dig_crystal", "coin" } do
 		local v = C.SOUNDS[n].volume
 		if v > 0.9 then error(`{n} too loud: {v}`) end
 		if v >= C.SOUNDS.block_break.volume then error(`{n} ({v}) not below block_break`) end
@@ -72,5 +72,23 @@ case("the badger gives time to react, starts slower than an egg carrier, ends a 
 	end
 	if b.firstEggSpeed >= C.CARRY_SPEED then error(`first egg speed {b.firstEggSpeed}`) end
 	if b.giveUpAbove < 2 then error(`giveUpAbove {b.giveUpAbove}: one block is a step it can climb`) end
+end)
+case("the crystal layer: right under the clay, 10 layers, needs the Iron Shovel; bedrock is the last layer", function()
+	local byName = {}
+	for i, l in C.LAYERS do byName[l.name] = { l = l, i = i } end
+	local clay, crystal, bedrock = byName.Clay.l, byName.Crystal.l, byName.Bedrock.l
+	eq(byName.Crystal.i, byName.Clay.i + 1, "crystal after clay")
+	eq(crystal.from, clay.to + 1, "right under the clay")
+	eq(crystal.to - crystal.from + 1, 10, "layers")
+	eq(C.SHOVELS[crystal.minShovel].id, "iron", "min shovel")
+	eq(crystal.glow, true, "glows")
+	eq(bedrock.from, crystal.to + 1, "bedrock right under")
+	eq(bedrock.to, C.FIELD.depth - 1, "bedrock is the bottom")
+	eq(byName.Bedrock.i, #C.LAYERS, "bedrock last")
+	-- every layer follows the one above, no gaps
+	for i = 2, #C.LAYERS do eq(C.LAYERS[i].from, C.LAYERS[i - 1].to + 1, C.LAYERS[i].name) end
+	-- the Crystal Shovel is clearly better than the Iron one down there
+	local iron, best = C.SHOVELS[3].power, C.SHOVELS[4].power
+	if math.ceil(crystal.hardness / best) >= math.ceil(crystal.hardness / iron) then error("Crystal Shovel is not faster in crystal") end
 end)
 finish()

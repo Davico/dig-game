@@ -4,7 +4,7 @@
 local Config = {}
 
 Config.BLOCK = 4 -- studs per block
-Config.FIELD = { size = 24, depth = 21 } -- 24x24 columns, 21 layers (the last one is bedrock)
+Config.FIELD = { size = 24, depth = 31 } -- 24x24 columns, 31 layers (the last one is bedrock)
 Config.FIELD_RESET_MINUTES = 15
 -- minInterval: the average time between hits the server allows; burst: hits that may arrive together
 -- (network lag bunches them up), refilled at that average pace
@@ -25,14 +25,19 @@ Config.FX = {
 --   joystickW/joystickH: without a joystick frame, the bottom-left zone (share of the screen width and of its height)
 Config.TOUCH = { slop = 14, digSlop = 40, tapMax = 0.15, ladderTapMax = 0.35, joystickPad = 40, joystickW = 0.4, joystickH = 0.55 }
 
--- coins: what breaking one block of this layer pays
-export type Layer = { name: string, from: number, to: number, hardness: number, coins: number, color: Color3, color2: Color3, material: Enum.Material }
+-- coins: what breaking one block of this layer pays; minShovel: the weakest shovel (Config.SHOVELS index) that digs it;
+-- glow: some blocks of this layer glow (Config.CRYSTAL)
+export type Layer = { name: string, from: number, to: number, hardness: number, coins: number, color: Color3, color2: Color3, material: Enum.Material, minShovel: number?, glow: boolean? }
 Config.LAYERS = {
 	{ name = "Grass", from = 0, to = 0, hardness = 1, coins = 1, color = Color3.fromRGB(106, 204, 92), color2 = Color3.fromRGB(86, 180, 74), material = Enum.Material.Grass },
 	{ name = "Dirt", from = 1, to = 9, hardness = 2, coins = 1, color = Color3.fromRGB(171, 116, 66), color2 = Color3.fromRGB(150, 99, 55), material = Enum.Material.Ground },
 	{ name = "Clay", from = 10, to = 19, hardness = 6, coins = 3, color = Color3.fromRGB(214, 120, 80), color2 = Color3.fromRGB(190, 101, 68), material = Enum.Material.Sandstone },
-	{ name = "Bedrock", from = 20, to = 20, hardness = math.huge, coins = 0, color = Color3.fromRGB(70, 70, 82), color2 = Color3.fromRGB(58, 58, 70), material = Enum.Material.Slate },
+	{ name = "Crystal", from = 20, to = 29, hardness = 16, coins = 8, color = Color3.fromRGB(62, 50, 118), color2 = Color3.fromRGB(52, 42, 102), material = Enum.Material.Slate, minShovel = 3, glow = true },
+	{ name = "Bedrock", from = 30, to = 30, hardness = math.huge, coins = 0, color = Color3.fromRGB(70, 70, 82), color2 = Color3.fromRGB(58, 58, 70), material = Enum.Material.Slate },
 } :: { Layer }
+
+-- the crystal layer: every glowEvery-th block (a fixed pattern) glows; glowColor: its color
+Config.CRYSTAL = { glowEvery = 6, glowColor = Color3.fromRGB(120, 95, 230) }
 
 export type Shovel = { id: string, name: string, power: number, price: number, color: Color3 }
 Config.SHOVELS = {
@@ -145,6 +150,7 @@ Config.SOUNDS = {
 	dig_grass = { id = "9118684997", volume = 0.9, voices = 3 },
 	dig_dirt = { id = "9118598279", volume = 0.9, voices = 3 },
 	dig_clay = { id = "", volume = 0.9, voices = 3 },
+	dig_crystal = { id = "", volume = 0.9, voices = 3 },
 	dig_blocked = { id = "", volume = 0.9 },
 	block_break = { id = "9118598973", volume = 1.2, voices = 3 },
 	coin = { id = "130378474223829", volume = 0.7, voices = 3 },
