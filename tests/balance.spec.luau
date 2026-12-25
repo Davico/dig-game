@@ -8,14 +8,21 @@
 --   egg goes in the incubator and when a shovel can be bought. The first egg of a kind is waited for and opened; later
 --   ones hatch while the next trip runs (3 incubators). The player always does the best egg their shovel allows.
 -- "Typical": pets earn 2x their egg's base (a mix of rarities); the range is common-only (1x) .. the average roll.
+-- The "chase home" probe (Config.CHASE_HOME.on) makes the Meadow Egg round short: about 50 s to the first egg in the
+-- incubator (the first egg opened within 60 s), then about 60 s a round (tests/home_chase.spec.luau models the parts;
+-- these add room for looking around and mistakes). Fewer coins from digging per round: the nests are shallow.
+-- A faster first loop moves every later step earlier; the probe's targets say where they land now.
 local C = load(configEnv())
+local PROBE = C.CHASE_HOME.on
 
 local TRIPS = {
-	grass = { first = 160, loop = 110, dig = 10 },
+	grass = if PROBE then { first = 50, loop = 60, dig = 6 } else { first = 160, loop = 110, dig = 10 },
 	clay = { first = 240, loop = 160, dig = 36 },
 	crystal = { first = 360, loop = 240, dig = 110 },
 }
-local TARGETS = { { "egg grass", 3 }, { "Stone", 5 }, { "egg clay", 12 }, { "Iron", 20 }, { "egg crystal", 30 } }
+local TARGETS = if PROBE
+	then { { "egg grass", 1 }, { "Stone", 3 }, { "egg clay", 8 }, { "Iron", 14 }, { "egg crystal", 22 } }
+	else { { "egg grass", 3 }, { "Stone", 5 }, { "egg clay", 12 }, { "Iron", 20 }, { "egg crystal", 30 } }
 local TOLERANCE = 0.2
 
 local function averageMult(): number

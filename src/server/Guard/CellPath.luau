@@ -114,6 +114,34 @@ function CellPath.find(isAir: IsAir, from: Vector3, goal: Vector3, within: ((Vec
 	return path, reached
 end
 
+-- every cell it can walk to from `from` in at most maxSteps moves (where the badger may pop out of the ground near a
+-- player: cells it can stand in and walk on from there). The first one is where `from` lands.
+function CellPath.reach(isAir: IsAir, from: Vector3, maxSteps: number, within: ((Vector3) -> boolean)?): { Vector3 }
+	local start = CellPath.land(isAir, from)
+	if not start then return {} end
+	local first = start :: Vector3
+	local seen: { [number]: boolean } = { [key(first.X, first.Y, first.Z)] = true }
+	local list: { Vector3 } = { first }
+	local frontier: { Vector3 } = { first }
+	for _ = 1, maxSteps do
+		local nextFrontier: { Vector3 } = {}
+		for _, c in frontier do
+			for _, e in moves(isAir, c) do
+				local t = e.to
+				local k = key(t.X, t.Y, t.Z)
+				if not seen[k] and (not within or within(t)) then
+					seen[k] = true
+					table.insert(list, t)
+					table.insert(nextFrontier, t)
+				end
+			end
+		end
+		frontier = nextFrontier
+		if #list >= CellPath.MAX_NODES then break end
+	end
+	return list
+end
+
 local FLY = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } }
 
 -- the cells to fly through from `from` toward `goal` (through air only, no gravity), and whether it gets all the way.

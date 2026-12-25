@@ -22,7 +22,7 @@ local Plots = {}
 local plots: { Plot } = {}
 local byPlayer: { [Player]: Plot } = {}
 
-local PLOT_SIZE = 44
+local PLOT_SIZE = Config.PLOT_SIZE
 local COLORS = { Color3.fromRGB(255, 170, 200), Color3.fromRGB(160, 220, 255), Color3.fromRGB(255, 225, 140), Color3.fromRGB(190, 170, 255), Color3.fromRGB(160, 240, 190), Color3.fromRGB(255, 190, 150), Color3.fromRGB(200, 240, 255), Color3.fromRGB(240, 200, 255) }
 
 local function buildPlot(i: number): Plot

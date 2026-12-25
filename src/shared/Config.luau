@@ -100,10 +100,44 @@ Config.PETS = {
 	{ id = "phoenix", name = "Prism Phoenix", egg = "crystal", rarity = "legendary", body = Color3.fromRGB(255, 250, 240), accent = Color3.fromRGB(255, 200, 60), shape = "phoenix" },
 } :: { PetDef }
 
+-- PROBE "chase home" (the badger and Meadow Eggs only; the mole and Echo stay as they are). on = false: all as before.
+-- Taking a badger's egg starts a chase to the border of your plot. Plots are safe: it never steps on one.
+--   shout: seconds after the theft until "MY EGG! ❗"; runAt: it starts running (at most 1 s after the theft)
+--   maxChase: it gives up after this long whatever happens (nothing can keep it stuck)
+--   tunnel/surface: its speed in studs/s (CARRY_SPEED is 12: always a bit slower than you); firstEggScale: on the
+--     very first egg (nothing hatched yet) it runs this much slower and never charges
+--   tierSpeed: rarer eggs (the floor shown over the nest) make it a little faster, never faster than you
+--   charge (on the surface only): it stops for windup seconds (a red line on the ground shows the exact path), then
+--     runs straight at chargeSpeed. It starts when you are chargeMin..chargeMax studs away; the line goes through you
+--     and overshoot studs past you (at most chargeDist, never onto a plot). charges: at most this many per chase,
+--     and none after it touched you. A miss: missDizzy seconds of ⭐
+--   trap: a floor block the carrier breaks during the chase. It cannot see it, falls in, is dizzy trapDizzy seconds,
+--     then climbs out (1 block). Each trap works once. trapCooldown: seconds between two TRAP button presses
+--   touches: the first one = you stumble (stumble seconds without walking, the egg stays), it stops touchPause
+--     seconds to gloat, and protect seconds no touch counts. The second one = the egg goes back to its nest
+--   ladders: it never climbs. When you go up a ladder it burrows (burrowTime), and when you are out it rumbles
+--     under the ground (rumble seconds: a mound follows popBehind studs behind you, never in front), then pops out
+--     there (popTime)
+--   stuckTime: it cannot reach you and gets no closer for this long: it burrows and pops out behind you
+--   homeBurrow: at the end it burrows at the plot's edge and comes up in its nest (it never walks back)
+--   tierWeights: how often a nest shows Common+, Rare+ or Epic+ (the pet inside is rolled at hatching, at least that)
+Config.CHASE_HOME = {
+	on = true,
+	shout = 0.3, runAt = 1.0, maxChase = 30,
+	tunnel = 11, surface = 11, firstEggScale = 0.85,
+	tierSpeed = { common = 1, rare = 1.04, epic = 1.08 } :: { [string]: number },
+	windup = 0.8, chargeSpeed = 45, overshoot = 16, chargeDist = 40, chargeMin = 5, chargeMax = 18, charges = 2, missDizzy = 1.5,
+	trapDizzy = 2, trapCooldown = 4,
+	stumble = 0.6, touchPause = 0.8, protect = 2,
+	burrowTime = 0.5, rumble = 0.6, popBehind = 12, popTime = 0.3, stuckTime = 1.5, homeBurrow = 0.6,
+	tierWeights = { common = 70, rare = 25, epic = 5 } :: { [string]: number },
+}
+local PROBE = Config.CHASE_HOME.on
+
 export type EggDef = { id: string, name: string, base: number, hatchSeconds: number, color: Color3, spots: Color3, shards: boolean? }
 -- base = coins per second of a common pet from this egg (rarity multiplies it); shards: glowing crystals on the shell
 Config.EGGS = {
-	grass = { id = "grass", name = "Meadow Egg", base = 1, hatchSeconds = 20, color = Color3.fromRGB(190, 240, 150), spots = Color3.fromRGB(90, 180, 80) },
+	grass = { id = "grass", name = "Meadow Egg", base = 1, hatchSeconds = if PROBE then 5 else 20, color = Color3.fromRGB(190, 240, 150), spots = Color3.fromRGB(90, 180, 80) },
 	clay = { id = "clay", name = "Cave Egg", base = 3, hatchSeconds = 75, color = Color3.fromRGB(240, 170, 120), spots = Color3.fromRGB(170, 90, 60) },
 	crystal = { id = "crystal", name = "Crystal Egg", base = 15, hatchSeconds = 120, color = Color3.fromRGB(170, 240, 255), spots = Color3.fromRGB(150, 110, 240), shards = true },
 } :: { [string]: EggDef }
@@ -111,18 +145,36 @@ Config.EGGS = {
 -- nests are carved into the field: badger nests (freeze when it wakes), mole gates (repeat the light pattern) and
 -- Echo's crystal chambers (ring a bell, take the egg while it sniffs, climb out of the crystal layer)
 export type NestDef = { kind: string, egg: string, ix: number, iy: number, iz: number }
-Config.NESTS = {
+-- the probe: more badger nests, closer to the surface (some only 2 blocks of roof), spread so that from every plot the
+-- way home is neither very short nor very long (tests/home_chase.spec.luau checks it)
+local BADGER_NESTS: { NestDef } = if PROBE then {
+	{ kind = "badger", egg = "grass", ix = 6, iy = 3, iz = 6 },
+	{ kind = "badger", egg = "grass", ix = 11, iy = 3, iz = 4 },
+	{ kind = "badger", egg = "grass", ix = 17, iy = 4, iz = 5 },
+	{ kind = "badger", egg = "grass", ix = 19, iy = 3, iz = 15 },
+	{ kind = "badger", egg = "grass", ix = 15, iy = 4, iz = 19 },
+	{ kind = "badger", egg = "grass", ix = 6, iy = 3, iz = 18 },
+	{ kind = "badger", egg = "grass", ix = 4, iy = 4, iz = 12 },
+	{ kind = "badger", egg = "grass", ix = 16, iy = 6, iz = 14 },
+	{ kind = "badger", egg = "grass", ix = 7, iy = 6, iz = 8 },
+	{ kind = "badger", egg = "grass", ix = 12, iy = 6, iz = 15 },
+} else {
 	{ kind = "badger", egg = "grass", ix = 4, iy = 4, iz = 4 },
 	{ kind = "badger", egg = "grass", ix = 17, iy = 5, iz = 6 },
 	{ kind = "badger", egg = "grass", ix = 6, iy = 6, iz = 17 },
 	{ kind = "badger", egg = "grass", ix = 16, iy = 4, iz = 17 },
+}
+Config.NESTS = table.clone(BADGER_NESTS)
+for _, d in {
 	{ kind = "mole", egg = "clay", ix = 10, iy = 13, iz = 4 },
 	{ kind = "mole", egg = "clay", ix = 4, iy = 15, iz = 12 },
 	{ kind = "mole", egg = "clay", ix = 17, iy = 14, iz = 15 },
 	{ kind = "echo", egg = "crystal", ix = 11, iy = 25, iz = 11 },
 	{ kind = "echo", egg = "crystal", ix = 19, iy = 26, iz = 10 },
 	{ kind = "echo", egg = "crystal", ix = 11, iy = 26, iz = 19 },
-} :: { NestDef }
+} :: { NestDef } do
+	table.insert(Config.NESTS, d)
+end
 -- chamber size per kind: half = cells from the center to a side wall (1 = 3x3), height = cells up from the floor cell
 export type NestShape = { half: number, height: number }
 Config.NEST_SHAPES = {
@@ -130,7 +182,7 @@ Config.NEST_SHAPES = {
 	mole = { half = 1, height = 2 },
 	echo = { half = 2, height = 3 }, -- 5x5, 3 high: room for the egg, Echo and three bells
 } :: { [string]: NestShape }
-Config.EGG_RESPAWN = 45
+Config.EGG_RESPAWN = if PROBE then 30 else 45
 -- the badger. Asleep, then awake for a while: who moves inside the nest is pushed out, but an egg carrier is chased.
 --   react: seconds after the eyes open before moving counts; headStart: the ❗ moment before it runs
 --   speedStart/speedGain/speedMax: chase speed in studs/s (start, gain per second, top; CARRY_SPEED is 12)
@@ -180,6 +232,7 @@ Config.CARRY_SPEED = 12 -- walk speed while carrying an egg (normal 16)
 Config.INCUBATORS = 3
 Config.PLOTS = 8
 Config.PLOT_RADIUS = 92
+Config.PLOT_SIZE = 44 -- studs, square
 
 -- sound effects. id: a Creator Store number, "rbxassetid://…" or "rbxasset://…"; "" = silent (no error).
 -- volume: Roblox Sound.Volume (0..10, 1 = the file as uploaded); pitch: playback speed (default 1);
