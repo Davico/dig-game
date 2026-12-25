@@ -36,8 +36,17 @@ Config.LAYERS = {
 	{ name = "Bedrock", from = 30, to = 30, hardness = math.huge, coins = 0, color = Color3.fromRGB(70, 70, 82), color2 = Color3.fromRGB(58, 58, 70), material = Enum.Material.Slate },
 } :: { Layer }
 
--- the crystal layer: every glowEvery-th block (a fixed pattern) glows; glowColor: its color
-Config.CRYSTAL = { glowEvery = 6, glowColor = Color3.fromRGB(120, 95, 230) }
+-- the crystal layer (client look). glowEvery: about one block in this many glows (a fixed pattern); glowColor: its color
+--   lights: glowing blocks near you that get shards and a light (phones get Config.FX.phoneScale of it);
+--   radius: only this close (studs); shards: little crystals on the face you look at; lightRange/lightBrightness: the light
+-- mood while you are down there: fade = studs below the crystal top until it is full, moodTime = seconds to settle;
+--   ambient/outdoor/brightness: Lighting; tint/saturation: a ColorCorrection; sparkles: floating sparkles per second
+Config.CRYSTAL = {
+	glowEvery = 6, glowColor = Color3.fromRGB(120, 95, 230),
+	lights = 10, radius = 36, shards = 3, lightRange = 12, lightBrightness = 1.6,
+	fade = 8, moodTime = 1.5, ambient = Color3.fromRGB(70, 55, 120), outdoor = Color3.fromRGB(60, 50, 105), brightness = 1.2,
+	tint = Color3.fromRGB(225, 212, 255), saturation = 0.15, sparkles = 14,
+}
 
 export type Shovel = { id: string, name: string, power: number, price: number, color: Color3 }
 Config.SHOVELS = {
