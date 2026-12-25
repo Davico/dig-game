@@ -6,6 +6,8 @@
 ## Igra u jednoj rečenici
 Kopaj dole, pronađi skriveno gnezdo, reši zagonetku čuvara, iznesi jaje, izlegni ljubimca koji ti zarađuje.
 
+**Glavna ideja: „Outsmart the guardian“.** Svaka nova stvar (čuvar, alat, mod, kozmetika) treba da je pojača. Plan je u `docs/ROADMAP.md`.
+
 ## Projekat
 - Roblox igra: Luau `--!strict`, Rojo 7.8 (`default.project.json`), ProfileStore (vendorovan u `src/server/Packages`).
 - `src/shared/Config.luau` — SVE brojke: slojevi, lopate, retkosti, ljubimci, jaja, gnezda, ciljevi.
@@ -49,5 +51,9 @@ U svakom planu napiši kako nova stvar ispunjava ovih 5 pravila.
 Uz to:
 - Deci uvek mora biti jasno ŠTA da rade (traka cilja + svetleći stub iznad gnezda). KAKO da prođu čuvara otkrivaju sami.
 - Svako gnezdo je mala zagonetka (strpljenje, pamćenje, prostor) — ne refleksi ni grind.
-- Fer prema deci: nema smrti ni trajnog gubitka (uhvaćen = jaje se vraća u gnezdo), nema plaćene sreće, nema reklama, nema pritiska da plate. Prodaje se samo udobnost i kozmetika.
+- Fer prema deci: nema smrti ni trajnog gubitka (uhvaćen = jaje se vraća u gnezdo), nema reklama, nema pritiska da plate.
+- Prodaja: **„Uvek znaš šta kupuješ.“** Prodaje se samo udobnost i kozmetika.
+  - Ne prodajemo sreću, jaja, slučajne nagrade ni novčiće.
+  - Sreća se dobija samo igranjem.
+  - Bez odbrojavanja koje pritiska i bez iskačućih ponuda.
 - Tekst u igri: kratak engleski za decu koja jedva čitaju, sa emodžijima.

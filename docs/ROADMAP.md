@@ -2,6 +2,13 @@
 
 Kratko: šta je urađeno, šta sledi i kad je koja faza gotova. Sve brojke za balans su u `src/shared/Config.luau`, ne ovde.
 
+**Glavna ideja: „Outsmart the guardian“.** Svaka nova stvar treba da je pojača.
+
+**Pravilo prodaje: „Uvek znaš šta kupuješ.“**
+- Ne prodajemo sreću, jaja, slučajne nagrade ni novčiće.
+- Sreća se dobija samo igranjem.
+- Bez odbrojavanja koje pritiska i bez iskačućih ponuda.
+
 ## M1 — Vertikalni presek ✅
 - Polje 24×24×21: trava, zemlja, glina, bedrock. Lestve, reset polja na 15 min.
 - Dva čuvara: **jazavac** (strpljenje: „zamrzni se“) i **krtica** (pamćenje: ponovi redosled svetala).
@@ -33,17 +40,31 @@ Kratko: šta je urađeno, šta sledi i kad je koja faza gotova. Sve brojke za ba
 
 **Gotovo kad:** svaki čuvar je zagonetka, ne test refleksa ni grind.
 
-## M4 — Društveno
-- **Otimanje jajeta:** onaj ko nosi jaje gubi samo vreme, jer se jaje vraća u gnezdo. Sopstveni plac je zaštićen, uz kratak cooldown. Nema trajnog gubitka.
-- **Rebirth:** reset novčića i lopate za trajni množilac + kozmetiku. Ljubimci ostaju.
-- **Rang lista:** OrderedDataStore (izlegnuti ljubimci, rebirth), tabla u svetu.
+## M4 — Krađa u paru
+Radi se **pre objave**.
+- Jedan igrač odvlači čuvara, drugi uzima jaje.
+- Nagradu dobijaju oba igrača.
 
-**Gotovo kad:** igranje sa drugima je zabavno i fer za decu, bez „grind ili plati“.
+Kako pojačava glavnu ideju: čuvara sad prevarite zajedno, a dogovor je deo zagonetke.
+
+Pet pravila:
+1. Jasno: svako zna svoju ulogu (odvlači / uzima) i zašto je uspelo.
+2. Pregledno: i dalje jedan cilj — iznesi jaje.
+3. Ritam: napeta krađa za dvoje, pa zajedničko olakšanje kod inkubatora.
+4. Iznenađenje: prijatelj otkrije trik koji ti nisi video.
+5. Uzbudljivo, ne strašno: čuvar juri onog ko ga mami, i to je smešno.
+
+**Gotovo kad:** dvoje dece bez objašnjavanja ukradu jaje zajedno i oboje dobiju nagradu.
 
 ## M5 — Objava i zarada
-- **Prodaje se samo udobnost i kozmetika:** skinovi lopata, šeširi za ljubimce, teme placa, tragovi. Npr. +1 inkubator kao udobnost.
-- **Ne prodajemo:** plaćenu sreću, reklame ni pritisak da se plati.
-- **Objava:** ikonica i sličice, auto-prevod, privatni serveri, soft launch.
+- **Prodaja** (prema pravilu prodaje gore):
+  - privatni serveri;
+  - +1 inkubator;
+  - skinovi lopata;
+  - šeširi za ljubimce;
+  - teme placa;
+  - tragovi.
+- **Objava:** ikonica i sličice, auto-prevod, soft launch.
 - **Merenje:** D1/D7 i dužina sesije u Analytics.
 
 ### Pristup igračima ispod 16 („Roblox Kids & Select“)
@@ -68,3 +89,6 @@ Izvori:
 - https://devforum.roblox.com/t/a-simpler-path-to-publish-plus-invite-early-testers/4930524 (12.10.2026, dopuna 19.11.2026)
 
 **Gotovo kad:** igra je javno objavljena, a zatim i otključana za igrače ispod 16.
+
+## Posle objave
+- Novi čuvar svake 2–3 nedelje, uz kozmetički paket.
