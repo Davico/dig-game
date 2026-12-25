@@ -47,6 +47,15 @@ function SfxRules.testWait(length: number, pitch: number): number
 	return math.min(t, SfxRules.TEST_MAX) + SfxRules.TEST_GAP
 end
 
+SfxRules.TEST_LOOP, SfxRules.TEST_MUSIC = 2, 5
+-- seconds to let one sound play: music ("music_*") TEST_MUSIC, another loop TEST_LOOP (it would never end), a sound
+-- played once as long as it lasts (testWait). The gap comes after, in every case.
+function SfxRules.testPlayTime(name: string, loop: boolean, length: number, pitch: number): number
+	if string.sub(name, 1, 6) == "music_" then return SfxRules.TEST_MUSIC + SfxRules.TEST_GAP end
+	if loop then return SfxRules.TEST_LOOP + SfxRules.TEST_GAP end
+	return SfxRules.testWait(length, pitch)
+end
+
 -- what the test says about one sound: id "" is silent on purpose, otherwise loaded or not
 function SfxRules.testStatus(id: string, loaded: boolean): string
 	if id == "" then return "🔇 no id" end

@@ -7,6 +7,7 @@ local NAMES = {
 	"badger_snore", "badger_wake", "badger_caught", "mole_note", "mole_wrong", "cage_open",
 	"echo_bell", "echo_sniff", "echo_alert", "echo_boop", "echo_wings", "badger_paws",
 	"badger_shout", "badger_charge", "badger_fall", "badger_dizzy", "badger_burrow",
+	"music_badger_chase", "music_echo_chase",
 	"egg_shake", "egg_crack", "reveal_common", "reveal_uncommon", "reveal_rare", "reveal_epic", "reveal_legendary", "buy",
 }
 
@@ -18,6 +19,19 @@ case("every sound the game plays is listed, with a sane volume and pitch", funct
 		if s.volume <= 0 or s.volume > 10 then error(`{n}: volume {s.volume}`) end
 		local p = s.pitch or 1
 		if p < 0.5 or p > 2 then error(`{n}: pitch {p}`) end
+	end
+end)
+case("chase loops and music loop; the music stays soft and under the paws / wings when the guard is close", function()
+	for _, n in { "echo_wings", "badger_paws", "music_badger_chase", "music_echo_chase" } do
+		if C.SOUNDS[n].loop ~= true then error(`{n} is not a loop`) end
+	end
+	for kind, n in C.CHASE_MUSIC.music do
+		local m = C.SOUNDS[n]
+		if m.volume > 0.5 then error(`{n} too loud: {m.volume}`) end
+		local s = C.SOUNDS[C.PRESSURE.sounds[kind]]
+		if not s then error(`{kind}: no chase loop`) end
+		if s.volume <= m.volume * (1 - C.CHASE_MUSIC.near) then error(`{kind}: music covers {C.PRESSURE.sounds[kind]}`) end
+		if s.volume <= m.volume then error(`{kind}: the loop is not louder than the music`) end
 	end
 end)
 case("one mole sound, four notes: no per-color sounds", function()

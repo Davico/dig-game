@@ -2,6 +2,8 @@
 -- A chase you feel even when you do not look back: while a guard chases you (the "Chased" and "ChasedBy" attributes),
 -- a loop (wings for Echo, paws for the badger) gets louder and a soft glow grows at the screen's edges as it comes
 -- closer. Both follow the distance smoothly (ChasePressureRules): no blinking, and they fade away after the chase.
+-- The chase music plays here too (ChaseMusicRules, Config.CHASE_MUSIC): only while chased, quieter as the guard
+-- comes closer, ducked while the badger is in a hole. All through Sfx, so the sound button mutes it.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -9,9 +11,11 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
 local Sfx = require(script.Parent.Sfx)
 local Rules = require(script.Parent.ChasePressureRules)
+local MusicRules = require(script.Parent.ChaseMusicRules)
 
 local player = Players.LocalPlayer
 local cfg = Config.PRESSURE
+local musicCfg = Config.CHASE_MUSIC
 local ChasePressure = {}
 
 type Edge = { frame: Frame, gradient: UIGradient }
@@ -69,16 +73,33 @@ function ChasePressure.start()
 		if loop then loop.stop() end
 		loop = nil
 	end
+	local music: Sfx.Loop? = nil
+	local musicKind: string? = nil
+	local musicState = MusicRules.new()
+	local function stopMusic()
+		if music then music.stop() end
+		music = nil
+		musicKind = nil
+		musicState = MusicRules.new()
+	end
 
 	RunService.RenderStepped:Connect(function(dt: number)
 		local chased = player:GetAttribute("Chased") :: string?
 		local target = 0
+		local near = 0 -- how close the guard is, without the windup boost (the music)
+		local guardState: string? = nil
+		if chased and chased ~= musicKind then
+			stopMusic()
+			musicKind = chased
+			local name = MusicRules.name(musicCfg, chased)
+			if name then music = Sfx.loop(name, nil, 0) end
+		end
 		if chased then
 			if chased ~= kind then
 				stopLoop()
 				kind = chased
 				local name = Rules.sound(cfg, kind)
-				if name then loop = Sfx.loop(name) end
+				if name then loop = Sfx.loop(name, nil, 0) end
 				local color = Rules.color(cfg, kind)
 				for _, e in edges do e.frame.BackgroundColor3 = color end
 			end
@@ -87,9 +108,15 @@ function ChasePressure.start()
 			local char = player.Character
 			local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if guard and root then target = Rules.closeness(cfg, (guard.Position - root.Position).Magnitude) end
+			near = target
 			-- the badger is about to charge (the red line on the ground): the strongest glow, wherever it is
 			local nest = by and workspace:FindFirstChild(by)
-			target = Rules.boost(target, nest and nest:GetAttribute("Badger") :: string?)
+			guardState = nest and nest:GetAttribute("Badger") :: string?
+			target = Rules.boost(target, guardState)
+		end
+		if music then
+			music.setVolume(MusicRules.step(musicCfg, musicState, chased ~= nil, guardState, near, dt))
+			if not chased and musicState.level <= 0 then stopMusic() end
 		end
 		shown = Rules.approach(cfg, shown, target, dt)
 		if not chased and shown < 0.01 then

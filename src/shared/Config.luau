@@ -242,7 +242,8 @@ Config.PLOT_SIZE = 44 -- studs, square
 -- Every sound also goes through one SoundGroup at SFX_VOLUME (0 when the sound button mutes), so phones are loud enough.
 -- Digging and coins repeat all the time, so they stay quieter than the one-off sounds. Pet income has no sound on purpose.
 Config.SFX_VOLUME = 1.5
-export type SoundDef = { id: string, volume: number, pitch: number?, voices: number?, cut: number? }
+-- loop: plays as a loop (Sfx.loop); /soundtest plays it for a while, then stops it
+export type SoundDef = { id: string, volume: number, pitch: number?, voices: number?, cut: number?, loop: boolean? }
 local REVEAL_JINGLE = "9116421827" -- common, uncommon, rare: one jingle, a little higher per tier; epic and legendary have their own
 Config.SOUNDS = {
 	dig_grass = { id = "9118684997", volume = 0.9, voices = 3 },
@@ -271,18 +272,18 @@ Config.SOUNDS = {
 	reveal_epic = { id = "9125646934", volume = 1.1, pitch = 1 },
 	reveal_legendary = { id = "9114898840", volume = 1.1, pitch = 1 },
 	buy = { id = "9113728756", volume = 1 },
-	-- a chase you can feel without looking back (ChasePressure): a loop that gets louder as the guard comes closer.
-	-- No id chosen yet ("" = silent). Echo: soft, steady wing flaps (search: "wings flapping loop", "dragon wings
-	-- loop"); badger: quick little paw steps (search: "small animal running loop", "paws scurry loop"). Not scary.
-	echo_wings = { id = "", volume = 1 },
-	badger_paws = { id = "", volume = 1 },
-	-- the "chase home" probe's badger (client/BadgerCue). For now these reuse sounds chosen above at other pitches
-	-- (all known to load); give them their own Creator Store ids when picked. Funny, never scary.
-	badger_shout = { id = "9113629517", volume = 1.3, pitch = 1.5 }, -- "MY EGG!": the wake-up call, higher
-	badger_charge = { id = "9125848334", volume = 1.1, pitch = 0.8 }, -- the charge warning (Echo's alert, lower)
-	badger_fall = { id = "9113854411", volume = 1.2, pitch = 1.4 }, -- falling into a hole (the caught sound, higher)
-	badger_dizzy = { id = "9120288444", volume = 1, pitch = 1.8 }, -- stars: a twinkle (the mole's note, high)
-	badger_burrow = { id = "9118598279", volume = 1.1, pitch = 0.7 }, -- digging into the ground (dirt, lower)
+	-- a chase you can feel without looking back (ChasePressure): a loop that gets louder as the guard comes closer
+	echo_wings = { id = "9120770357", volume = 1, loop = true },
+	badger_paws = { id = "9114623726", volume = 1, pitch = 1.3, loop = true }, -- quicker little steps
+	-- the "chase home" probe's badger (client/BadgerCue). Funny, never scary.
+	badger_shout = { id = "9118873681", volume = 1.3 }, -- "MY EGG!"
+	badger_charge = { id = "9113634761", volume = 1.1 }, -- the charge warning
+	badger_fall = { id = "9119198140", volume = 1.2 }, -- falling into a hole
+	badger_dizzy = { id = "9116423788", volume = 1 }, -- stars
+	badger_burrow = { id = "9114083746", volume = 1.1 }, -- digging into the ground
+	-- music only while a guard chases you (ChasePressure, Config.CHASE_MUSIC): quieter than the paws and wings
+	music_badger_chase = { id = "1839444893", volume = 0.5, loop = true },
+	music_echo_chase = { id = "1836102188", volume = 0.5, loop = true },
 } :: { [string]: SoundDef }
 
 -- onboarding: what to do next is always on screen
@@ -316,6 +317,16 @@ Config.PRESSURE = {
 	near = 4, far = 30, rise = 0.4, fall = 1, glow = 0.45, edge = 0.14,
 	colors = { echo = Config.CRYSTAL.glowColor, badger = Color3.fromRGB(255, 150, 70) } :: { [string]: Color3 },
 	sounds = { echo = "echo_wings", badger = "badger_paws" } :: { [string]: string },
+}
+
+-- the chase music (client ChasePressure, ChaseMusicRules), per kind of guard (Config.SOUNDS names). Seconds:
+--   fadeIn: up when the chase starts (quick); fadeOut: down when it ends (slow: you made it, relief)
+--   duck: the music's share while the badger is in a hole, for duckTime seconds (the fall is heard), going down in
+--   duckIn and back up in duckOut; near: how much quieter the music is with the guard right behind you, so the
+--   paws / wings are always on top; follow: seconds to follow the guard's closeness (kept when the chase ends)
+Config.CHASE_MUSIC = {
+	fadeIn = 0.3, fadeOut = 1.5, duck = 1 / 3, duckTime = 2, duckIn = 0.15, duckOut = 0.5, near = 0.5, follow = 0.4,
+	music = { badger = "music_badger_chase", echo = "music_echo_chase" } :: { [string]: string },
 }
 
 return Config

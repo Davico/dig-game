@@ -1,6 +1,7 @@
 --!strict
 -- /soundtest (a dev command in Dev.luau): plays every Config.SOUNDS name in turn and shows its name, id and whether it
 -- loaded; at the end, the names that did not load. Played through Sfx, so the sound button and SFX_VOLUME apply.
+-- A loop (Config.SOUNDS `loop`) plays for a while and is stopped: music 5 s, other loops 2 s (SfxRules.testPlayTime).
 -- Every line also goes to the Output window.
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
@@ -78,8 +79,14 @@ local function run()
 		label.Text = line .. muted
 		print("[soundtest] " .. string.gsub(line, "\n", "  "))
 		if not loaded then table.insert(failed, if id then name else name .. " (no id)") end
-		if loaded then Sfx.play(name) end
-		task.wait(SfxRules.testWait(length, def.pitch or 1))
+		local loop: Sfx.Loop? = nil
+		if loaded then
+			if def.loop then loop = Sfx.loop(name, nil, 1) else Sfx.play(name) end
+		end
+		local wait = SfxRules.testPlayTime(name, def.loop == true, length, def.pitch or 1)
+		task.wait(wait - SfxRules.TEST_GAP)
+		if loop then loop.stop() end
+		task.wait(SfxRules.TEST_GAP)
 	end
 	local summary = SfxRules.testSummary(failed)
 	label.Text = summary
