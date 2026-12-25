@@ -82,10 +82,14 @@ function ChasePressure.start()
 				local color = Rules.color(cfg, kind)
 				for _, e in edges do e.frame.BackgroundColor3 = color end
 			end
-			local guard = guardRoot(player:GetAttribute("ChasedBy") :: string?)
+			local by = player:GetAttribute("ChasedBy") :: string?
+			local guard = guardRoot(by)
 			local char = player.Character
 			local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if guard and root then target = Rules.closeness(cfg, (guard.Position - root.Position).Magnitude) end
+			-- the badger is about to charge (the red line on the ground): the strongest glow, wherever it is
+			local nest = by and workspace:FindFirstChild(by)
+			target = Rules.boost(target, nest and nest:GetAttribute("Badger") :: string?)
 		end
 		shown = Rules.approach(cfg, shown, target, dt)
 		if not chased and shown < 0.01 then

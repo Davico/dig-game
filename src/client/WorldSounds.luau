@@ -55,7 +55,9 @@ local function watchNest(folder: Instance)
 		elseif cue.snore == "start" and body and not snore then
 			snore = Sfx.loop("badger_snore", body)
 		end
-		if cue.play and body then Sfx.play(cue.play, { at = body.Position }) end -- only as a world sound, never 2D for the whole server
+		-- only as a world sound, never 2D for the whole server; the mound that rumbles under the ground is heard where it is
+		local at = (if next == "rumble" then folder:GetAttribute("RumbleAt") :: Vector3? else nil) or (body and body.Position)
+		if cue.play and at then Sfx.play(cue.play, { at = at }) end
 	end
 	-- Echo: a sniff at each bell, a chirp when its egg is gone
 	local echoState: string? = nil

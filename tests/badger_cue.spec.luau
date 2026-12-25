@@ -34,4 +34,21 @@ case("confused and walking home are quiet; falling asleep after them snores agai
 	end
 	eq(B.cue("return", "sleep").snore, "start", "asleep again")
 end)
+case("chase home: the funny moments are heard once each", function()
+	eq(B.cue("sleep", "shout").play, "badger_shout", "MY EGG")
+	eq(B.cue("chase", "windup").play, "badger_charge", "charge warning")
+	eq(B.cue("chase", "trapped").play, "badger_fall", "falls in")
+	eq(B.cue("charge", "dizzy").play, "badger_dizzy", "dizzy")
+	eq(B.cue("chase", "burrow").play, "badger_burrow", "burrows")
+	eq(B.cue("under", "rumble").play, "badger_burrow", "rumbles")
+	eq(B.cue("rumble", "pop").play, "badger_wake", "pops out")
+	eq(B.cue("trapped", "trapped").play, nil, "no repeat")
+	eq(B.cue("shout", "chase").play, nil, "MY EGG already said it")
+	eq(B.cue("dizzy", "chase").play, nil, "running again after dizzy: quiet")
+	for _, st in { "charge", "gloat", "wait", "under", "emerge" } do
+		local c = B.cue("chase", st)
+		eq(c.play, nil, st); eq(c.snore, "stop", st .. " snore")
+	end
+	eq(B.cue("emerge", "sleep").snore, "start", "home and asleep: snores")
+end)
 finish()

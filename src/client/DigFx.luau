@@ -302,6 +302,14 @@ end
 
 -- find a block part by its cell (for other players' hits)
 local byCell: { [number]: BasePart } = {}
+-- a puff of dirt (the badger falling into a hole, burrowing, popping out): little cubes flying out of a point.
+-- count: on a computer; phones get Config.FX.phoneScale of it
+function DigFx.puff(at: Vector3, count: number)
+	local dirt = Config.LAYERS[2]
+	local phone = sizes.debris < Config.FX.maxDebris
+	emit(at, nil, dirt.color, dirt.material, FxBudget.count(Config.FX, count, phone), true)
+end
+
 function DigFx.blockAt(ix: number, iy: number, iz: number): BasePart?
 	return byCell[Grid.key(ix, iy, iz)]
 end

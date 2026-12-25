@@ -60,4 +60,9 @@ case("until an id is chosen the loops are silent (no error)", function()
 		if Config.SOUNDS[name].id == "" then eq(SfxRules.normalize(Config.SOUNDS[name].id), nil, name) end
 	end
 end)
+case("a badger about to charge is felt at full strength", function()
+	eq(R.boost(0.3, "windup"), 1, "windup")
+	eq(R.boost(0.3, "chase"), 0.3, "running")
+	eq(R.boost(0.3, nil), 0.3, "no state")
+end)
 finish()

@@ -276,6 +276,13 @@ Config.SOUNDS = {
 	-- loop"); badger: quick little paw steps (search: "small animal running loop", "paws scurry loop"). Not scary.
 	echo_wings = { id = "", volume = 1 },
 	badger_paws = { id = "", volume = 1 },
+	-- the "chase home" probe's badger (client/BadgerCue). For now these reuse sounds chosen above at other pitches
+	-- (all known to load); give them their own Creator Store ids when picked. Funny, never scary.
+	badger_shout = { id = "9113629517", volume = 1.3, pitch = 1.5 }, -- "MY EGG!": the wake-up call, higher
+	badger_charge = { id = "9125848334", volume = 1.1, pitch = 0.8 }, -- the charge warning (Echo's alert, lower)
+	badger_fall = { id = "9113854411", volume = 1.2, pitch = 1.4 }, -- falling into a hole (the caught sound, higher)
+	badger_dizzy = { id = "9120288444", volume = 1, pitch = 1.8 }, -- stars: a twinkle (the mole's note, high)
+	badger_burrow = { id = "9118598279", volume = 1.1, pitch = 0.7 }, -- digging into the ground (dirt, lower)
 } :: { [string]: SoundDef }
 
 -- onboarding: what to do next is always on screen

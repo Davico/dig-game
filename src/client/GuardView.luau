@@ -10,7 +10,7 @@ local GuardView = {}
 local RATE = 18 -- higher follows closer (and shows more of the steps)
 local SNAP = 12 -- studs: farther than this, just jump there
 
-type Follow = { root: BasePart, target: CFrame, shown: CFrame, mine: CFrame?, hover: boolean, phase: number }
+type Follow = { root: BasePart, target: CFrame, shown: CFrame, mine: CFrame?, hover: boolean, phase: number, pose: (() -> CFrame)? }
 local BOB, BOB_HZ = 0.3, 0.8 -- studs, bobs per second
 local follows: { [BasePart]: Follow } = {}
 
@@ -34,6 +34,13 @@ local function watch(model: Instance)
 	end)
 end
 
+-- an extra pose on top of where the server puts it, on this client only (client/BadgerFx: falling into a hole,
+-- peeking out, sinking into the ground). nil: none
+function GuardView.setPose(root: BasePart, pose: (() -> CFrame)?)
+	local f = follows[root]
+	if f then f.pose = pose end
+end
+
 function GuardView.start()
 	for _, m in CollectionService:GetTagged("Guard") do watch(m) end
 	CollectionService:GetInstanceAddedSignal("Guard"):Connect(watch)
@@ -50,6 +57,7 @@ function GuardView.start()
 			end
 			local show = f.shown
 			if f.hover then show = show + Vector3.new(0, math.sin(os.clock() * BOB_HZ * math.pi * 2 + f.phase) * BOB, 0) end
+			if f.pose then show = show * f.pose() end
 			if show ~= root.CFrame then
 				f.mine = show
 				root.CFrame = show

@@ -28,6 +28,12 @@ function ChasePressureRules.glowTransparency(cfg: Cfg, shown: number): number
 	return 1 - cfg.glow * math.clamp(shown, 0, 1)
 end
 
+-- a badger getting ready to charge ("windup", the "chase home" probe) is felt at full strength, however far it is
+function ChasePressureRules.boost(closeness: number, guardState: string?): number
+	if guardState == "windup" then return 1 end
+	return closeness
+end
+
 -- the loop for this kind of guard (Config.SOUNDS name), nil: none
 function ChasePressureRules.sound(cfg: Cfg, kind: string?): string?
 	return if kind then cfg.sounds[kind] else nil

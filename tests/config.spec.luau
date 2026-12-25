@@ -6,6 +6,7 @@ local NAMES = {
 	"dig_grass", "dig_dirt", "dig_clay", "dig_crystal", "dig_blocked", "block_break", "coin", "egg_take",
 	"badger_snore", "badger_wake", "badger_caught", "mole_note", "mole_wrong", "cage_open",
 	"echo_bell", "echo_sniff", "echo_alert", "echo_boop", "echo_wings", "badger_paws",
+	"badger_shout", "badger_charge", "badger_fall", "badger_dizzy", "badger_burrow",
 	"egg_shake", "egg_crack", "reveal_common", "reveal_uncommon", "reveal_rare", "reveal_epic", "reveal_legendary", "buy",
 }
 
