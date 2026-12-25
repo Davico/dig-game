@@ -296,7 +296,7 @@ Config.GOAL_EGG_DROPPED = "Get the egg again! 🥚"
 -- while it runs; why you got away comes after ("You escaped!"). The arrow points at your plot, or straight up while
 -- Echo chases you in the crystal layer.
 Config.GOAL_CHASED = {
-	badger = "RUN! Climb a ladder! 🪜",
+	badger = if PROBE then "RUN HOME! 🏠" else "RUN! Climb a ladder! 🪜",
 	echo = "RUN UP! Out of the crystals ⬆️💎",
 } :: { [string]: string }
 

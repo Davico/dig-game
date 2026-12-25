@@ -28,6 +28,12 @@ function DigMath.canDig(layer: LayerLike, shovelLevel: number): boolean
 	return layer.hardness ~= math.huge and shovelLevel >= (layer.minShovel or 1)
 end
 
+-- the "chase home" probe: while a badger chases you, a hit on the floor (a block whose top is at your feet or lower)
+-- breaks grass or dirt at once, whatever the shovel, so you can make a trap while you run
+function DigMath.rushHit(layerName: string, chased: boolean, blockTop: number, feetY: number): boolean
+	return chased and (layerName == "Grass" or layerName == "Dirt") and blockTop <= feetY + 0.75
+end
+
 -- the fixed pattern of glowing blocks: about one in `every`, the same after every field reset
 function DigMath.glows(ix: number, iy: number, iz: number, every: number): boolean
 	local h = bit32.bxor(ix * 73856093, iy * 19349663, iz * 83492791)

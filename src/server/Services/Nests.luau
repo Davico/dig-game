@@ -12,6 +12,7 @@ local NestShape = require(Shared.NestShape)
 local Data = require(script.Parent.Data)
 local Dig = require(script.Parent.Dig)
 local Goals = require(script.Parent.Goals)
+local Plots = require(script.Parent.Plots)
 local Guard = script.Parent.Parent.Guard
 local NestKit = require(Guard.NestKit)
 local EchoRules = require(Guard.EchoRules)
@@ -132,6 +133,18 @@ local function cellOf(p: Vector3): Vector3
 	return Vector3.new(ix, iy, iz)
 end
 
+-- a first touch in the "chase home" probe: a little bump, a moment without walking, and the egg stays
+local function stumble(player: Player, from: Vector3)
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not hum then return end
+	push(player, from, nil, "caught", 22)
+	hum.WalkSpeed = 0
+	task.delay(Config.CHASE_HOME.stumble, function()
+		if hum.Parent then hum.WalkSpeed = if player:GetAttribute("Carrying") ~= nil then Config.CARRY_SPEED else 16 end
+	end)
+end
+
 local kit: NestKit.Kit = {
 	fx = fx,
 	thefts = thefts,
@@ -151,6 +164,23 @@ local kit: NestKit.Kit = {
 		return d ~= nil and d.hatched == 0
 	end,
 	isAir = Dig.isAir,
+	isLadder = Dig.isLadder,
+	onOwnPlot = function(player: Player): boolean
+		local plot = Plots.get(player)
+		local root = rootOf(player)
+		return plot ~= nil and root ~= nil and Plots.isOnPlot(plot, root.Position)
+	end,
+	onAnyPlot = function(player: Player): boolean
+		local root = rootOf(player)
+		return root ~= nil and Plots.onAnyPlot(root.Position)
+	end,
+	plotCenter = function(player: Player): Vector3?
+		local plot = Plots.get(player)
+		return plot and plot.cf.Position
+	end,
+	stumble = stumble,
+	onBreak = Dig.onBreak,
+	breakBlock = Dig.breakFor,
 }
 
 function Nests.setEggVisible(n: Nest, on: boolean)
@@ -172,7 +202,7 @@ end
 function Nests.eggTaken(n: Nest, player: Player?)
 	Nests.setEggVisible(n, false)
 	n.respawnAt = os.clock() + Config.EGG_RESPAWN
-	if player then thefts[player] = { nest = n, chased = false } end
+	if player then thefts[player] = { nest = n, chased = false, at = os.clock() } end
 end
 
 local function buildNest(i: number, d: Config.NestDef): Nest

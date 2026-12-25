@@ -12,6 +12,8 @@ local Nests = require(script.Parent.Nests)
 local Pets = require(script.Parent.Pets)
 
 local Eggs = {}
+-- the "chase home" probe: the badger's "MY EGG! ❗" says it all at the theft, and the plot says SAFE
+local PROBE = Config.CHASE_HOME.on
 type Carry = { egg: string, nest: Nests.Nest, model: Model }
 local carrying: { [Player]: Carry } = {}
 local incubatorViews: { [Player]: { [number]: { model: Model?, label: TextLabel?, prompt: ProximityPrompt? } } } = {}
@@ -66,7 +68,9 @@ local function take(player: Player, n: Nests.Nest)
 	setSpeed(player, true)
 	player:SetAttribute("Carrying", n.def.egg)
 	Goals.done(player, 3)
-	Goals.toast(player, "Got it! Climb out and bring it to your incubator 🏠 (place ladders to climb!)", Color3.fromRGB(140, 255, 150))
+	if not (PROBE and n.def.kind == "badger") then
+		Goals.toast(player, "Got it! Climb out and bring it to your incubator 🏠 (place ladders to climb!)", Color3.fromRGB(140, 255, 150))
+	end
 end
 
 -- ---------------- incubators ----------------
@@ -168,7 +172,11 @@ local function placeEgg(player: Player)
 			refreshIncubator(player, slot)
 			Goals.done(player, 4)
 			if c.egg == "crystal" then Goals.crystalHome(player) end
-			Goals.toast(player, "The egg is warming up... 🔥 Open it when the timer ends!", Color3.fromRGB(255, 220, 120))
+			if PROBE and c.nest.def.kind == "badger" then
+				Goals.toast(player, "SAFE! 🎉 Your egg is warming up 🔥", Color3.fromRGB(140, 255, 150), true)
+			else
+				Goals.toast(player, "The egg is warming up... 🔥 Open it when the timer ends!", Color3.fromRGB(255, 220, 120))
+			end
 			return
 		end
 	end
@@ -186,7 +194,7 @@ function Eggs.start()
 	Nests.onCaught(function(player, _n, msg)
 		if not carrying[player] then return false end
 		dropCarry(player)
-		Goals.toast(player, msg or "You dropped the egg! It went back to the nest 🥚", Color3.fromRGB(255, 140, 120))
+		Goals.toast(player, msg or "You dropped the egg! It went back to the nest 🥚", Color3.fromRGB(255, 140, 120), PROBE)
 		return true
 	end)
 	Data.onLoaded(function(player)

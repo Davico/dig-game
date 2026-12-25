@@ -132,6 +132,20 @@ function Walker.step(w: Walker, dt: number, speed: number)
 	place(w)
 end
 
+-- run straight through these points (on the floor, world), not along cell centers: a charge, or a straight run on open
+-- ground the caller checked is clear
+function Walker.follow(w: Walker, points: { Vector3 })
+	w.path, w.i = points, 1
+end
+
+-- fall into the hole under it (a trap it could not see): out to the middle of the cell, then straight down
+function Walker.drop(w: Walker)
+	local here = Walker.cell(w)
+	local landed = CellPath.land(w.isAir, here + Vector3.new(0, 1, 0)) or here
+	local bottom = floorOf(landed)
+	w.path, w.i = { Vector3.new(bottom.X, w.pos.Y, bottom.Z), bottom }, 1
+end
+
 -- put it somewhere at once (back home after a field reset)
 function Walker.snap(w: Walker, cf: CFrame)
 	w.root.CFrame = cf

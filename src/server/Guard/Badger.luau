@@ -9,10 +9,13 @@ local Models = require(Shared.Models)
 local Walker = require(script.Parent.Walker)
 local ChaseRules = require(script.Parent.ChaseRules)
 local NestKit = require(script.Parent.NestKit)
+local HomeChase = require(script.Parent.HomeChase)
 
 type Nest = NestKit.Nest
 local Badger = {}
 local K: NestKit.Kit
+-- the "chase home" probe: every theft starts a chase to the thief's plot (Guard/HomeChase), even while it sleeps
+local PROBE = Config.CHASE_HOME.on
 
 -- the badger's state is the nest's "Badger" attribute (sleep, waking, awake, chase, confused, return):
 -- clients play its sounds from it. "waking" starts cfg.warn seconds before the eyes open, so the wake-up sound is
@@ -46,6 +49,23 @@ local function thiefNearby(n: Nest): Player?
 		end
 	end
 	return nil
+end
+
+-- the probe: its egg was just taken and nobody chased the thief yet (wherever they are now)
+local function pendingThief(n: Nest): Player?
+	for p, t in K.thefts do
+		if t.nest == n and not t.chased and not K.chasedBy[p] and K.theftOf(p) then return p end
+	end
+	return nil
+end
+
+-- wait, but wake up at once when the probe's egg is stolen
+local function nap(n: Nest, seconds: number)
+	local untilT = os.clock() + seconds
+	while os.clock() < untilT do
+		if PROBE and pendingThief(n) then return end
+		task.wait(0.1)
+	end
 end
 
 -- chase one egg carrier until it touches them, they get away or the field resets. Returns why it stopped.
@@ -169,36 +189,25 @@ local function runBadger(n: Nest, b: BadgerModel)
 		n.label.TextColor3 = color
 		if cap then cap.MaxTextSize = size end
 	end
-	while true do
-		-- asleep
-		n.folder:SetAttribute("Badger", "sleep")
-		b.lids.Transparency, b.eyes.Transparency = 0, 1
-		b.eyes.Size = eyeSize
-		b.body.CFrame = rest
-		say("💤 Zzz...", Color3.fromRGB(190, 220, 255), 24)
-		task.wait(ChaseRules.sleepFor(cfg, after, math.random()))
-		after = nil
-		-- waking up: heard now, and seen (wiggle, squinting eyes, big ❗)
-		n.folder:SetAttribute("Badger", "waking")
-		say("❗ waking up...", Color3.fromRGB(255, 160, 40), 34)
-		b.lids.Transparency, b.eyes.Transparency = 1, 0
-		b.eyes.Size = Vector3.new(eyeSize.X, 0.16, eyeSize.Z)
-		local wakeEnd = os.clock() + cfg.warn
-		local side = 1
-		while os.clock() < wakeEnd do
-			b.body.CFrame = rest * CFrame.Angles(0, 0, side * math.rad(5))
-			side = -side
-			task.wait(0.15)
-		end
-		b.body.CFrame = rest
-		-- awake: who moves inside is pushed out, an egg carrier is chased
+	local look: HomeChase.Look = {
+		rest = rest,
+		bubble = function(text: string, color: Color3?)
+			b.bubble.Text = text
+			if color then b.bubble.TextColor3 = color end
+		end,
+		angry = function(on: boolean) angry(b, on) end,
+	}
+	-- awake: who moves inside is pushed out, an egg carrier is chased. Returns who to chase, if anyone
+	local function watch(): Player?
 		n.folder:SetAttribute("Badger", "awake")
 		b.eyes.Size = eyeSize
 		say("👀 FREEZE!", Color3.fromRGB(255, 110, 90), 30)
 		local untilT = os.clock() + cfg.awakeMin + math.random() * (cfg.awakeMax - cfg.awakeMin)
-		local target = thiefNearby(n) -- its egg is gone and the thief is near: one chase per theft
+		local target = if PROBE then pendingThief(n) else thiefNearby(n) -- its egg is gone: one chase per theft
 		if not target then task.wait(cfg.react) end -- a moment to react
 		while not target and os.clock() < untilT do
+			if PROBE then target = pendingThief(n) end
+			if target then break end
 			local movers: { ChaseRules.Mover } = {}
 			for _, p in K.playersInside(n) do
 				local root = K.rootOf(p) :: BasePart
@@ -217,11 +226,46 @@ local function runBadger(n: Nest, b: BadgerModel)
 				task.wait(0.1)
 			end
 		end
+		return target
+	end
+	while true do
+		-- asleep
+		n.folder:SetAttribute("Badger", "sleep")
+		b.lids.Transparency, b.eyes.Transparency = 0, 1
+		b.eyes.Size = eyeSize
+		b.body.CFrame = rest
+		say("💤 Zzz...", Color3.fromRGB(190, 220, 255), 24)
+		nap(n, ChaseRules.sleepFor(cfg, after, math.random()))
+		after = nil
+		local target = if PROBE then pendingThief(n) else nil -- the probe: a theft wakes it at once
+		b.lids.Transparency, b.eyes.Transparency = 1, 0
+		if not target then
+			-- waking up: heard now, and seen (wiggle, squinting eyes, big ❗)
+			n.folder:SetAttribute("Badger", "waking")
+			say("❗ waking up...", Color3.fromRGB(255, 160, 40), 34)
+			b.eyes.Size = Vector3.new(eyeSize.X, 0.16, eyeSize.Z)
+			local wakeEnd = os.clock() + cfg.warn
+			local side = 1
+			while os.clock() < wakeEnd and not (PROBE and pendingThief(n)) do
+				b.body.CFrame = rest * CFrame.Angles(0, 0, side * math.rad(5))
+				side = -side
+				task.wait(0.15)
+			end
+			b.body.CFrame = rest
+			target = watch()
+		end
+		b.eyes.Size = eyeSize
 		if target then
 			n.busy, n.abort = true, false
-			local why = chase(n, b, walker, target)
-			goHome(n, b, walker, why)
-			after = ChaseRules.restKind(why)
+			if PROBE then
+				n.label.Text = ""
+				local why = HomeChase.run(n, look, walker, target)
+				after = HomeChase.restKind(why)
+			else
+				local why = chase(n, b, walker, target)
+				goHome(n, b, walker, why)
+				after = ChaseRules.restKind(why)
+			end
 			n.busy, n.abort = false, false
 		end
 	end
@@ -229,6 +273,7 @@ end
 
 function Badger.build(n: Nest, kit: NestKit.Kit, at: CFrame)
 	K = kit
+	if PROBE then HomeChase.init(kit) end
 	local rest = at * CFrame.new(3.6, BODY_HEIGHT, 3.6) * CFrame.Angles(0, math.rad(45), 0)
 	local badger, lids, eyes, brows = Models.badger(rest)
 	badger.Parent = n.folder

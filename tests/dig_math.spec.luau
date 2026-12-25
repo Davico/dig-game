@@ -63,4 +63,11 @@ case("glows: a fixed pattern, about one block in `every`", function()
 	local share = n / total
 	if share < 1 / 9 or share > 1 / 4 then error(`share {share}`) end
 end)
+case("chase home: a floor hit on grass or dirt breaks at once while a badger chases you", function()
+	eq(M.rushHit("Grass", true, 0, 0), true, "grass under your feet")
+	eq(M.rushHit("Dirt", true, -4, 0), true, "dirt lower down")
+	eq(M.rushHit("Dirt", true, 4, 0), false, "a wall in front of you")
+	eq(M.rushHit("Clay", true, 0, 0), false, "clay: normal digging")
+	eq(M.rushHit("Grass", false, 0, 0), false, "not chased")
+end)
 finish()

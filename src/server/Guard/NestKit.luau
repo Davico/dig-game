@@ -13,8 +13,8 @@ export type Nest = {
 	busy: boolean, abort: boolean, -- a guard that is chasing or flying home; a field reset sends it home at once
 }
 
--- who carries which nest's egg; chased: this theft already had its one chase
-export type Theft = { nest: Nest, chased: boolean }
+-- who carries which nest's egg; chased: this theft already had its one chase; at: when it was taken (os.clock)
+export type Theft = { nest: Nest, chased: boolean, at: number }
 
 export type Kit = {
 	fx: Folder, -- effects that are not part of a nest (beams)
@@ -33,9 +33,18 @@ export type Kit = {
 	-- pushed, and a carried egg goes back to its nest. msg: the one message they see (nil: "You dropped the egg!")
 	bonk: (Player, Vector3, Nest, string?, string, number?) -> (),
 	theftOf: (Player) -> Theft?, -- the theft this player carries right now
-	toast: (Player, string, Color3?) -> (),
+	-- a short message; replace: it takes the place of the ones on screen (one message at a time during a chase)
+	toast: (Player, string, Color3?, boolean?) -> (),
 	firstEgg: (Player) -> boolean, -- has not hatched any egg yet
 	isAir: CellPath.IsAir,
+	-- the "chase home" probe (Config.CHASE_HOME)
+	isLadder: (x: number, y: number, z: number) -> boolean, -- a ladder stands in this field cell
+	onOwnPlot: (Player) -> boolean, -- standing on their own plot (the egg is delivered there)
+	onAnyPlot: (Player) -> boolean, -- standing on any plot (safe: a guard never steps on one)
+	plotCenter: (Player) -> Vector3?, -- where their plot is (the way home)
+	stumble: (Player, from: Vector3) -> (), -- a first touch: a little bump, a moment without walking, the egg stays
+	onBreak: (cb: (player: Player, ix: number, iy: number, iz: number) -> ()) -> (), -- a player broke a block
+	breakBlock: (player: Player, ix: number, iy: number, iz: number) -> boolean, -- break it for them (the TRAP button)
 }
 
 -- a guard module: build its models into the nest and start it; canTake may refuse taking the egg (a toast)

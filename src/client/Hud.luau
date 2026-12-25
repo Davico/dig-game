@@ -238,10 +238,13 @@ function Hud.start(): ScreenGui
 		PlayerList.apply(s, screen)
 	end
 
-	Net.get("Toast").OnClientEvent:Connect(function(text: string, color: Color3?)
+	-- replace: the server wants this one alone on screen (during a chase: one message at a time)
+	Net.get("Toast").OnClientEvent:Connect(function(text: string, color: Color3?, replace: boolean?)
 		local count = 0
 		for _, f in toastList:GetChildren() do
-			if f:IsA("Frame") then count += 1 end
+			if f:IsA("Frame") then
+				if replace then f:Destroy() else count += 1 end
+			end
 		end
 		if count >= sizes.maxToasts then return end
 		local f = Instance.new("Frame")

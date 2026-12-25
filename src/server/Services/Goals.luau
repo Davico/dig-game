@@ -89,8 +89,9 @@ function Goals.done(player: Player, n: number)
 	Goals.send(player)
 end
 
-function Goals.toast(player: Player, text: string, color: Color3?)
-	toastRemote:FireClient(player, text, color)
+-- replace: this message takes the place of the ones on screen (one message at a time, e.g. during a chase)
+function Goals.toast(player: Player, text: string, color: Color3?, replace: boolean?)
+	toastRemote:FireClient(player, text, color, replace == true)
 end
 
 function Goals.toastAll(text: string, color: Color3?)

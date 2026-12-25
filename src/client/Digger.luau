@@ -85,6 +85,18 @@ local function shovelPower(): number
 	return if def then def.power else 1
 end
 
+-- the "chase home" probe: while a badger chases us, a floor hit breaks grass or dirt at once (the server does the same)
+local function rushHit(part: BasePart, layerName: string): boolean
+	if not Config.CHASE_HOME.on or player:GetAttribute("Chased") ~= "badger" then return false end
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not root or not hum then return false end
+	local legs = if hum.RigType == Enum.HumanoidRigType.R15 then hum.HipHeight else 2
+	local feet = root.Position.Y - legs - root.Size.Y / 2
+	return DigMath.rushHit(layerName, true, part.Position.Y + Config.BLOCK / 2, feet)
+end
+
 -- this shovel can dig this block at all (crystal needs an Iron Shovel, bedrock never breaks)
 local function diggable(part: BasePart): boolean
 	local iy = part:GetAttribute("iy") :: number?
@@ -108,7 +120,8 @@ local function predictHit(part: BasePart)
 		Sfx.play("dig_blocked", { pitch = SfxRules.hitPitch(0, math.random()) })
 		return
 	end
-	local damage, stage, broke = DigMath.predict(server, predicted[part] or 0, shovelPower(), hardness)
+	local power = if rushHit(part, layer.name) then hardness else shovelPower()
+	local damage, stage, broke = DigMath.predict(server, predicted[part] or 0, power, hardness)
 	predicted[part] = damage
 	Sfx.play(SfxRules.digSound(layer.name), { pitch = SfxRules.hitPitch(stage, math.random()) })
 	if not broke then

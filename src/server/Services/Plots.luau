@@ -73,6 +73,14 @@ function Plots.isOnPlot(plot: Plot, pos: Vector3): boolean
 	return math.abs(lp.X) < PLOT_SIZE / 2 + 2 and math.abs(lp.Z) < PLOT_SIZE / 2 + 2 and lp.Y > -4 and lp.Y < 20
 end
 
+-- standing on any plot (the "chase home" probe: plots are safe from the badger)
+function Plots.onAnyPlot(pos: Vector3): boolean
+	for _, p in plots do
+		if Plots.isOnPlot(p, pos) then return true end
+	end
+	return false
+end
+
 local HOME_COOLDOWN = 3
 local lastHome: { [Player]: number } = {}
 

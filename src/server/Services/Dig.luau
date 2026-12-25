@@ -28,6 +28,7 @@ local reserved: { [number]: boolean } = {} -- chamber cells (nests): stay air on
 local warnedAt: { [Player]: number } = {} -- the last "too hard" message: at most one every WARN_GAP seconds
 local WARN_GAP = 2.5
 local resetCallbacks: { () -> () } = {}
+local breakCallbacks: { (Player, number, number, number) -> () } = {}
 
 local digFx = Net.unreliable("DigFx")
 
@@ -97,6 +98,17 @@ function Dig.isAir(ix: number, iy: number, iz: number): boolean
 	return not isSolid(ix, iy, iz)
 end
 
+function Dig.isLadder(ix: number, iy: number, iz: number): boolean
+	if not Grid.inField(ix, iy, iz) then return false end
+	local ladder: BasePart? = ladderAt[Grid.key(ix, iy, iz)]
+	return ladder ~= nil
+end
+
+-- cb(player, ix, iy, iz) after a player broke a block (the badger's traps)
+function Dig.onBreak(cb: (Player, number, number, number) -> ())
+	table.insert(breakCallbacks, cb)
+end
+
 local function build()
 	for _, p in parts do p:Destroy() end
 	table.clear(parts); table.clear(air); table.clear(damage)
@@ -135,6 +147,14 @@ local function breakBlock(player: Player, ix: number, iy: number, iz: number)
 	Data.addCoins(player, DigMath.coins(layer))
 	Goals.done(player, 1)
 	tellOthers(player, ix, iy, iz, DigMath.STAGES, true)
+	for _, cb in breakCallbacks do task.spawn(cb, player, ix, iy, iz) end
+end
+
+-- where a player's feet are (the bottom of the legs)
+local function feetY(char: Model, root: BasePart): number
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local legs = if hum and hum.RigType == Enum.HumanoidRigType.R15 then hum.HipHeight else 2
+	return root.Position.Y - legs - root.Size.Y / 2
 end
 
 local function onDig(player: Player, ix: any, iy: any, iz: any)
@@ -170,6 +190,10 @@ local function onDig(player: Player, ix: any, iy: any, iz: any)
 		return
 	end
 	local power = Config.SHOVELS[d.shovel].power
+	-- the "chase home" probe: a floor hit breaks grass and dirt at once while a badger chases you (a trap on the run)
+	if Config.CHASE_HOME.on and DigMath.rushHit(layer.name, player:GetAttribute("Chased") == "badger", p.Position.Y + B / 2, feetY(char :: Model, root)) then
+		power = layer.hardness
+	end
 	damage[k] = (damage[k] or 0) + power
 	if damage[k] >= layer.hardness then
 		breakBlock(player, ix, iy, iz)
@@ -216,6 +240,17 @@ local function onLadder(player: Player, ix: any, iy: any, iz: any)
 		table.insert(list, t)
 		ladderAt[Grid.key(c.X, c.Y, c.Z)] = t
 	end
+end
+
+-- the TRAP button: break this block for the player at once (the server picked it: grass or dirt the player just passed).
+-- false: it is not there, or not grass or dirt
+function Dig.breakFor(player: Player, ix: number, iy: number, iz: number): boolean
+	if not Grid.inField(ix, iy, iz) then return false end
+	local k = Grid.key(ix, iy, iz)
+	local name = Grid.layerAt(iy).name
+	if air[k] or not parts[k] or (name ~= "Grass" and name ~= "Dirt") then return false end
+	breakBlock(player, ix, iy, iz)
+	return true
 end
 
 function Dig.onReset(cb: () -> ())
