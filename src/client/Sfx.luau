@@ -108,17 +108,24 @@ function Sfx.play(name: string, opts: PlayOpts?)
 	if def.cut then cutOthers(vs, s, def.cut) end
 end
 
--- a looping sound on a part (snoring); call the returned function to stop it
-function Sfx.loop(name: string, parent: Instance): () -> ()
+-- a looping sound; stop() ends it, setVolume(k) plays it at k x its Config volume (0..1: quieter)
+export type Loop = { stop: () -> (), setVolume: (k: number) -> () }
+
+-- a looping sound on a part (3D: snoring), or heard the same everywhere without one (2D: a chase you feel).
+-- An unknown name or an empty id gives a silent loop that does nothing.
+function Sfx.loop(name: string, parent: Instance?): Loop
 	local def = Config.SOUNDS[name]
 	local id = def and SfxRules.normalize(def.id)
-	if not def or not id then return function() end end
-	local s = newSound(name, id :: string, parent)
+	if not def or not id then return { stop = function() end, setVolume = function(_k: number) end } end
+	local s = newSound(name, id :: string, parent or SoundService)
 	s.Looped = true
 	s.Volume = def.volume
 	s.PlaybackSpeed = def.pitch or 1
 	s:Play()
-	return function() s:Destroy() end
+	return {
+		stop = function() s:Destroy() end,
+		setVolume = function(k: number) s.Volume = def.volume * math.clamp(k, 0, 1) end,
+	}
 end
 
 function Sfx.setMuted(muted: boolean)

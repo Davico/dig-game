@@ -5,7 +5,7 @@ local C = load(configEnv())
 local NAMES = {
 	"dig_grass", "dig_dirt", "dig_clay", "dig_crystal", "dig_blocked", "block_break", "coin", "egg_take",
 	"badger_snore", "badger_wake", "badger_caught", "mole_note", "mole_wrong", "cage_open",
-	"echo_bell", "echo_sniff", "echo_alert", "echo_boop",
+	"echo_bell", "echo_sniff", "echo_alert", "echo_boop", "echo_wings", "badger_paws",
 	"egg_shake", "egg_crack", "reveal_common", "reveal_uncommon", "reveal_rare", "reveal_epic", "reveal_legendary", "buy",
 }
 
@@ -84,9 +84,14 @@ case("the chosen Creator Store ids are in place", function()
 	}
 	for n, id in chosen do eq(C.SOUNDS[n].id, id, n) end
 end)
-case("no sound is silent any more", function()
+-- sounds that wait for an id to be chosen (silent until then); every other sound has one
+local PENDING = { echo_wings = true, badger_paws = true }
+case("no sound is silent any more (except those still waiting for an id)", function()
 	for n, s in C.SOUNDS do
-		if s.id == "" then error(`{n} has no id`) end
+		if s.id == "" and not PENDING[n] then error(`{n} has no id`) end
+	end
+	for n in PENDING do
+		if not C.SOUNDS[n] then error(`{n} is pending but missing`) end
 	end
 end)
 case("every layer pays coins (bedrock 0)", function()

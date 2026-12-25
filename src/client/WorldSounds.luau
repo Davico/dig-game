@@ -42,18 +42,18 @@ local function watchNest(folder: Instance)
 	end)
 	-- the badger: snores while asleep, wakes up with a sound before its eyes open
 	local state: string? = nil
-	local stopSnore: (() -> ())? = nil
+	local snore: Sfx.Loop? = nil
 	local function onBadger()
 		local next = folder:GetAttribute("Badger") :: string?
 		local cue = BadgerCue.cue(state, next)
 		state = next
 		local badger = folder:FindFirstChild("Badger") :: Model?
 		local body = badger and badger.PrimaryPart
-		if cue.snore == "stop" and stopSnore then
-			stopSnore()
-			stopSnore = nil
-		elseif cue.snore == "start" and body and not stopSnore then
-			stopSnore = Sfx.loop("badger_snore", body)
+		if cue.snore == "stop" and snore then
+			snore.stop()
+			snore = nil
+		elseif cue.snore == "start" and body and not snore then
+			snore = Sfx.loop("badger_snore", body)
 		end
 		if cue.play and body then Sfx.play(cue.play, { at = body.Position }) end -- only as a world sound, never 2D for the whole server
 	end

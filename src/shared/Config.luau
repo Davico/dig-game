@@ -218,6 +218,11 @@ Config.SOUNDS = {
 	reveal_epic = { id = "9125646934", volume = 1.1, pitch = 1 },
 	reveal_legendary = { id = "9114898840", volume = 1.1, pitch = 1 },
 	buy = { id = "9113728756", volume = 1 },
+	-- a chase you can feel without looking back (ChasePressure): a loop that gets louder as the guard comes closer.
+	-- No id chosen yet ("" = silent). Echo: soft, steady wing flaps (search: "wings flapping loop", "dragon wings
+	-- loop"); badger: quick little paw steps (search: "small animal running loop", "paws scurry loop"). Not scary.
+	echo_wings = { id = "", volume = 1 },
+	badger_paws = { id = "", volume = 1 },
 } :: { [string]: SoundDef }
 
 -- onboarding: what to do next is always on screen
@@ -241,5 +246,16 @@ Config.GOAL_CHASED = {
 	badger = "RUN! Climb a ladder! 🪜",
 	echo = "RUN UP! Out of the crystals ⬆️💎",
 } :: { [string]: string }
+
+-- how close the chasing guard is, felt without looking (client ChasePressure): a loop (Config.SOUNDS echo_wings /
+-- badger_paws) gets louder and a soft glow grows at the screen's edges, in the guard's color.
+--   near/far: studs where it is strongest / starts; rise/fall: seconds to follow a change up / down (smooth, never
+--   blinking); glow: the strongest glow (opacity, at most 0.45: the picture always shows through); edge: the glow's
+--   width as a share of the screen (width for the sides, height for top and bottom)
+Config.PRESSURE = {
+	near = 4, far = 30, rise = 0.4, fall = 1, glow = 0.45, edge = 0.14,
+	colors = { echo = Config.CRYSTAL.glowColor, badger = Color3.fromRGB(255, 150, 70) } :: { [string]: Color3 },
+	sounds = { echo = "echo_wings", badger = "badger_paws" } :: { [string]: string },
+}
 
 return Config

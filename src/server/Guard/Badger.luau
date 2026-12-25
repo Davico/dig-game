@@ -55,6 +55,7 @@ local function chase(n: Nest, b: BadgerModel, walker: Walker.Walker, target: Pla
 	if theft then theft.chased = true end
 	K.chasedBy[target] = n
 	target:SetAttribute("Chased", "badger") -- the goal bar says RUN
+	target:SetAttribute("ChasedBy", n.folder.Name) -- clients feel how close it is (ChasePressure)
 	local char = target.Character
 	local firstEgg = K.firstEgg(target)
 	local home = nestCell(n)
@@ -108,7 +109,10 @@ local function chase(n: Nest, b: BadgerModel, walker: Walker.Walker, target: Pla
 		end
 	end
 	K.chasedBy[target] = nil
-	if target.Parent then target:SetAttribute("Chased", nil) end
+	if target.Parent then
+		target:SetAttribute("Chased", nil)
+		target:SetAttribute("ChasedBy", nil)
+	end
 	angry(b, false)
 	b.bubble.Text = ""
 	if why == "caught" then

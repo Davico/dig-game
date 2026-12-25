@@ -213,6 +213,7 @@ local function chase(e: EchoState, target: Player): string
 	if theft then theft.chased = true end
 	K.chasedBy[target] = n
 	target:SetAttribute("Chased", "echo") -- the goal bar says RUN UP, the arrow points up
+	target:SetAttribute("ChasedBy", n.folder.Name) -- clients feel how close it is (ChasePressure)
 	local char = target.Character
 	local home = e.homeCell
 	local function within(c: Vector3): boolean return EchoRules.within(cfg, c, home) end
@@ -272,7 +273,10 @@ local function chase(e: EchoState, target: Player): string
 		end
 	end
 	K.chasedBy[target] = nil
-	if target.Parent then target:SetAttribute("Chased", nil) end
+	if target.Parent then
+		target:SetAttribute("Chased", nil)
+		target:SetAttribute("ChasedBy", nil)
+	end
 	ears(e, false)
 	bubble(e, "")
 	if why == "caught" then
