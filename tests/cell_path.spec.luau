@@ -92,4 +92,44 @@ case("start = goal, and a start in the air lands first", function()
 	path = P.find(isAir, v3(0, 4, 0), v3(0, 5, 0))
 	eq(path[1], v3(0, 5, 0), "landed")
 end)
+-- flying (Echo): through any air, up and down too, never through a block
+case("fly: straight up a shaft", function()
+	local _, isAir, carve = world()
+	for y = 2, 9 do carve(0, y, 0) end
+	local path, reached = P.fly(isAir, v3(0, 9, 0), v3(0, 2, 0))
+	eq(reached, true, "reached"); eq(#path, 8, "cells")
+end)
+case("fly: around a corner and up, every step one cell to an air neighbor", function()
+	local _, isAir, carve = world()
+	for x = 0, 4 do carve(x, 9, 0) end
+	for y = 5, 8 do carve(4, y, 0) end
+	for z = 1, 3 do carve(4, 5, z) end
+	local path, reached = P.fly(isAir, v3(0, 9, 0), v3(4, 5, 3))
+	eq(reached, true, "reached")
+	for i = 2, #path do
+		local a, b = path[i - 1], path[i]
+		local d = math.abs(a.X - b.X) + math.abs(a.Y - b.Y) + math.abs(a.Z - b.Z)
+		eq(d, 1, `step {i}`)
+		eq(isAir(b.X, b.Y, b.Z), true, `air at step {i}`)
+	end
+end)
+case("fly: never through a block; behind a wall it stops at the nearest cell", function()
+	local _, isAir, carve = world()
+	for x = 0, 3 do carve(x, 5, 0) end
+	carve(5, 5, 0) -- a separate pocket behind the solid (4, 5, 0)
+	local path, reached = P.fly(isAir, v3(0, 5, 0), v3(5, 5, 0))
+	eq(reached, false, "reached"); eq(last(path), v3(3, 5, 0), "waits at the wall")
+end)
+case("fly: `within` keeps it in the crystal layer, right under a player who climbed out", function()
+	local _, isAir, carve = world()
+	for y = 15, 26 do carve(3, y, 3) end -- a ladder shaft from the clay into the crystal layer
+	local function within(c) return c.Y >= 20 end
+	local path, reached = P.fly(isAir, v3(3, 26, 3), v3(3, 17, 3), within)
+	eq(reached, false, "reached"); eq(last(path), v3(3, 20, 3), "stops at the crystal top")
+end)
+case("fly: from inside a block it goes nowhere", function()
+	local _, isAir = world()
+	local path, reached = P.fly(isAir, v3(0, 5, 0), v3(3, 5, 0))
+	eq(reached, false, "reached"); eq(#path, 1, "cells")
+end)
 finish()

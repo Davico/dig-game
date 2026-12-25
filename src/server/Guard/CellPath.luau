@@ -5,6 +5,7 @@
 --   walk to a side cell (4 sides); with no floor there it falls straight down until it lands (never sideways in the air)
 --   step up one block onto a solid side cell, if there is room above its head
 -- So it never climbs a ladder (a ladder cell is air, not a floor) and never two blocks: it never digs either.
+-- A flying guard (CellPath.fly) moves from any air cell to any of its 6 air neighbors: up, down and sideways.
 export type IsAir = (x: number, y: number, z: number) -> boolean
 
 local CellPath = {}
@@ -107,6 +108,52 @@ function CellPath.find(isAir: IsAir, from: Vector3, goal: Vector3, within: ((Vec
 		table.insert(back, cell)
 		if via[k] then table.insert(back, via[k]) end
 		c = parent[k]
+	end
+	local path: { Vector3 } = {}
+	for i = #back, 1, -1 do table.insert(path, back[i]) end
+	return path, reached
+end
+
+local FLY = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } }
+
+-- the cells to fly through from `from` toward `goal` (through air only, no gravity), and whether it gets all the way.
+-- When it cannot (the goal is outside `within`, or behind a wall), the path ends at the reachable cell nearest to the
+-- goal, e.g. at the top of the crystal layer right under a player who climbed out.
+function CellPath.fly(isAir: IsAir, from: Vector3, goal: Vector3, within: ((Vector3) -> boolean)?, maxNodes: number?): ({ Vector3 }, boolean)
+	if not isAir(from.X, from.Y, from.Z) then return { from }, false end
+	local cap = maxNodes or CellPath.MAX_NODES
+	local parent: { [number]: Vector3 } = {}
+	local seen: { [number]: boolean } = { [key(from.X, from.Y, from.Z)] = true }
+	local queue: { Vector3 } = { from }
+	local head = 1
+	local function dist(c: Vector3): number return (c.X - goal.X) ^ 2 + (c.Y - goal.Y) ^ 2 + (c.Z - goal.Z) ^ 2 end
+	local best, bestD = from, dist(from)
+	local reached = from == goal
+	while head <= #queue and not reached and #queue < cap do
+		local c = queue[head]
+		head += 1
+		for _, s in FLY do
+			local t = Vector3.new(c.X + s[1], c.Y + s[2], c.Z + s[3])
+			local k = key(t.X, t.Y, t.Z)
+			if not seen[k] and isAir(t.X, t.Y, t.Z) and (not within or within(t)) then
+				seen[k] = true
+				parent[k] = c
+				table.insert(queue, t)
+				local d = dist(t)
+				if d < bestD then best, bestD = t, d end
+				if t == goal then
+					reached = true
+					break
+				end
+			end
+		end
+	end
+	local back: { Vector3 } = {}
+	local c: Vector3? = best
+	while c do
+		local cell = c :: Vector3
+		table.insert(back, cell)
+		c = parent[key(cell.X, cell.Y, cell.Z)]
 	end
 	local path: { Vector3 } = {}
 	for i = #back, 1, -1 do table.insert(path, back[i]) end

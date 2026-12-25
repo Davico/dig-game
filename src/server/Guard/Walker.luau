@@ -6,6 +6,7 @@
 -- already on its way along the path's first stretch it keeps going instead of walking back to that cell's center.
 -- It moves only along cell-center lines (turns go through the corner cell, a step is up then over, a fall is out
 -- over the hole then straight down), so it never cuts through a block.
+-- A flying guard (fly = true) follows CellPath.fly: up and down at the same speed as sideways, no falling.
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
 local Grid = require(Shared.Grid)
@@ -18,7 +19,8 @@ export type Walker = {
 	root: BasePart,
 	height: number, -- the root's center above the floor
 	isAir: CellPath.IsAir,
-	pos: Vector3, -- the point on the floor under it
+	fly: boolean, -- flies through the air instead of walking
+	pos: Vector3, -- the point on the floor of the cell it is in (flying: height is above this point too)
 	facing: Vector3,
 	path: { Vector3 }, -- points on the floor (world), walked in order
 	i: number, -- the next point
@@ -35,13 +37,14 @@ local function place(w: Walker)
 	w.root.CFrame = CFrame.lookAt(at, at + w.facing)
 end
 
-function Walker.new(model: Model, height: number, isAir: CellPath.IsAir): Walker
+function Walker.new(model: Model, height: number, isAir: CellPath.IsAir, fly: boolean?): Walker
 	local root = model.PrimaryPart :: BasePart
 	local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
 	return {
 		root = root,
 		height = height,
 		isAir = isAir,
+		fly = fly == true,
 		pos = root.Position - UP * height,
 		facing = if look.Magnitude > 0.01 then look.Unit else Vector3.new(0, 0, -1),
 		path = {},
@@ -70,7 +73,12 @@ end
 -- a new path from where it is now toward a cell; true if it can get all the way there
 function Walker.path(w: Walker, to: Vector3, within: ((Vector3) -> boolean)?): boolean
 	local here = Walker.cell(w)
-	local cells, reached = CellPath.find(w.isAir, here, to, within)
+	local cells: { Vector3 }, reached: boolean
+	if w.fly then
+		cells, reached = CellPath.fly(w.isAir, here, to, within)
+	else
+		cells, reached = CellPath.find(w.isAir, here, to, within)
+	end
 	local points: { Vector3 } = {}
 	for _, c in cells do table.insert(points, floorOf(c)) end
 	w.path, w.i = points, 1
@@ -84,7 +92,7 @@ function Walker.path(w: Walker, to: Vector3, within: ((Vector3) -> boolean)?): b
 	end
 	-- just walked out over a hole (the path starts where it will land): out to the middle first, then straight down
 	local first = cells[1]
-	if first and not CellPath.stands(w.isAir, here.X, here.Y, here.Z) and first.X == here.X and first.Z == here.Z and first.Y > here.Y then
+	if not w.fly and first and not CellPath.stands(w.isAir, here.X, here.Y, here.Z) and first.X == here.X and first.Z == here.Z and first.Y > here.Y then
 		table.insert(points, 1, Vector3.new(points[1].X, w.pos.Y, points[1].Z))
 	end
 	return reached
@@ -110,7 +118,7 @@ function Walker.step(w: Walker, dt: number, speed: number)
 		local d = goal - w.pos
 		local flat = d * Vector3.new(1, 0, 1)
 		local len = d.Magnitude
-		local v = if d.Y < -0.1 and flat.Magnitude < 0.1 then Config.GUARD.fallSpeed else speed
+		local v = if not w.fly and d.Y < -0.1 and flat.Magnitude < 0.1 then Config.GUARD.fallSpeed else speed
 		if flat.Magnitude > 0.1 then w.facing = flat.Unit end
 		if len <= v * left then
 			w.pos = goal

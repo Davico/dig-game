@@ -38,15 +38,16 @@ local function cellOf(p): any
 	local ix, iy, iz = Grid.fromWorld(p + v3(0, 1, 0))
 	return v3(ix, iy, iz)
 end
-local function guardAt(isAir, pos): any
-	local at = pos + v3(0, HEIGHT, 0)
-	return W.new({ PrimaryPart = { CFrame = CFrame.lookAt(at, at + v3(1, 0, 0)), Position = at } }, HEIGHT, isAir)
+local function guardAt(isAir, pos, fly: boolean?): any
+	local h = if fly then B / 2 else HEIGHT
+	local at = pos + v3(0, h, 0)
+	return W.new({ PrimaryPart = { CFrame = CFrame.lookAt(at, at + v3(1, 0, 0)), Position = at } }, h, isAir, fly)
 end
 
 -- walk from one cell to another with a new path every repath seconds. Returns the time it took and the most it
 -- ever moved away from the goal in one frame (counted along the tunnel: up/down + sideways)
-local function walk(isAir, from, goal, speed: number): (number, number)
-	local w = guardAt(isAir, floorOf(from))
+local function walk(isAir, from, goal, speed: number, fly: boolean?): (number, number)
+	local w = guardAt(isAir, floorOf(from), fly)
 	local target = floorOf(goal)
 	local function left(p): number return math.abs(p.X - target.X) + math.abs(p.Y - target.Y) + math.abs(p.Z - target.Z) end
 	local dt, t, nextPath = 1 / 60, 0, 0
@@ -104,6 +105,45 @@ case("a fall: out over the hole, then straight down", function()
 	for x = 7, 9 do carve(x, 7, 4) end
 	local t, back = walk(isAir, v3(2, 5, 4), v3(9, 7, 4), 12)
 	check(t, back, 7 * B, 2 * B, 12)
+end)
+
+-- flying (Echo): the same rules: full speed, never back, never into a block, with a new path every repath
+case("fly: straight tunnel", function()
+	local isAir, carve = world()
+	for x = 2, 14 do carve(x, 22, 4) end
+	local t, back = walk(isAir, v3(2, 22, 4), v3(14, 22, 4), 9, true)
+	check(t, back, 12 * B, 0, 9)
+end)
+case("fly: L turn through the corner cell", function()
+	local isAir, carve = world()
+	for x = 2, 8 do carve(x, 22, 4) end
+	for z = 5, 10 do carve(8, 22, z) end
+	local t, back = walk(isAir, v3(2, 22, 4), v3(8, 22, 10), 9, true)
+	check(t, back, 12 * B, 0, 9)
+end)
+case("fly: straight up a shaft at the same speed (no falling, no climbing rules)", function()
+	local isAir, carve = world()
+	for y = 16, 26 do carve(5, y, 5) end
+	local t, back = walk(isAir, v3(5, 26, 5), v3(5, 16, 5), 9, true)
+	check(t, back, 10 * B, 0, 9)
+end)
+case("fly: down a shaft at its own speed, not the fall speed", function()
+	local isAir, carve = world()
+	for y = 16, 26 do carve(5, y, 5) end
+	local t, back = walk(isAir, v3(5, 16, 5), v3(5, 26, 5), 9, true)
+	check(t, back, 10 * B, 0, 9)
+	if t < 10 * B / 9 * 0.99 then error(`fell: {t} s`) end
+end)
+case("fly: a 3D staircase (up, over, up, over)", function()
+	local isAir, carve = world()
+	local x, y = 2, 26
+	carve(x, y, 4)
+	for _ = 1, 4 do
+		y -= 1; carve(x, y, 4)
+		x += 1; carve(x, y, 4)
+	end
+	local t, back = walk(isAir, v3(2, 26, 4), v3(x, y, 4), 9, true)
+	check(t, back, 8 * B, 0, 9)
 end)
 
 -- the chase, walked by the Walker: a nest (3x3 cells, 2 high) with a long straight tunnel, the badger in its corner,
