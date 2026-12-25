@@ -10,6 +10,7 @@ local Net = require(Shared.Net)
 local Models = require(Shared.Models)
 local NestShape = require(Shared.NestShape)
 local TrapRules = require(Shared.TrapRules)
+local EggFloor = require(Shared.EggFloor)
 local Data = require(script.Parent.Data)
 local Dig = require(script.Parent.Dig)
 local Goals = require(script.Parent.Goals)
@@ -185,6 +186,61 @@ local kit: NestKit.Kit = {
 	breakBlock = Dig.breakFor,
 }
 
+-- the "chase home" probe: a badger's egg shows its rarity floor before you take it (EggFloor): "💎 Rare+" over it in
+-- that rarity's color, a soft light and an outline. The nest's "Floor" attribute keeps it (the badger runs a little
+-- faster for rarer eggs; the carried egg takes it along to the incubator).
+type FloorView = { label: BillboardGui, text: TextLabel, light: PointLight, outline: Highlight }
+local floorViews: { [Nest]: FloorView } = {}
+local FLOOR_LIGHT: { [string]: number } = { common = 0.4, rare = 1.4, epic = 2.4 }
+
+local function hasFloor(n: Nest): boolean
+	return Config.CHASE_HOME.on and n.def.kind == "badger"
+end
+
+local function showFloor(n: Nest, on: boolean)
+	local v = floorViews[n]
+	if not v then return end
+	v.label.Enabled = on
+	v.light.Enabled = on
+	v.outline.Enabled = on
+end
+
+-- a new egg: a new floor
+local function rollFloor(n: Nest)
+	if not hasFloor(n) then return end
+	local v = floorViews[n]
+	if not v then
+		local core = n.egg.PrimaryPart :: BasePart
+		local label = Models.label(core, "", Color3.new(1, 1, 1), 2.6, 30)
+		label.MaxDistance = 45
+		local light = Instance.new("PointLight")
+		light.Range = 10
+		light.Shadows = false
+		light.Parent = core
+		local outline = Instance.new("Highlight")
+		outline.DepthMode = Enum.HighlightDepthMode.Occluded -- never through walls: the beam shows where it is
+		outline.FillTransparency = 0.75
+		outline.OutlineTransparency = 0.1
+		outline.Adornee = n.egg
+		outline.Parent = n.egg
+		v = { label = label, text = label:FindFirstChild("Text") :: TextLabel, light = light, outline = outline }
+		floorViews[n] = v
+	end
+	local view = v :: FloorView
+	local floor = EggFloor.pick(Config.CHASE_HOME.tierWeights, math.random())
+	local color = Color3.new(1, 1, 1)
+	for _, r in Config.RARITIES do
+		if r.id == floor then color = r.color end
+	end
+	n.folder:SetAttribute("Floor", floor)
+	view.text.Text = EggFloor.label(Config.RARITIES :: any, floor)
+	view.text.TextColor3 = color
+	view.light.Color = color
+	view.light.Brightness = FLOOR_LIGHT[floor] or 0.4
+	view.outline.FillColor = color
+	view.outline.OutlineColor = color
+end
+
 function Nests.setEggVisible(n: Nest, on: boolean)
 	n.present = on
 	n.folder:SetAttribute("HasEgg", on)
@@ -192,10 +248,13 @@ function Nests.setEggVisible(n: Nest, on: boolean)
 		if p:IsA("BasePart") then p.Transparency = on and 0 or 1 end
 	end
 	n.prompt.Enabled = on and n.open
+	showFloor(n, on)
 end
 
--- an egg goes back into its nest (dropped, or its carrier left)
-function Nests.returnEgg(n: Nest)
+-- an egg goes back into its nest (dropped, or its carrier left: the same egg). fresh: a new egg (respawn, field
+-- reset), with a new rarity floor
+function Nests.returnEgg(n: Nest, fresh: boolean?)
+	if fresh then rollFloor(n) end
 	Nests.setEggVisible(n, true)
 	n.respawnAt = 0
 end
@@ -277,6 +336,7 @@ function Nests.start()
 	for i, d in Config.NESTS do
 		local n = buildNest(i, d)
 		table.insert(nests, n)
+		rollFloor(n)
 		n.prompt.Triggered:Connect(function(player)
 			if not n.present then return end
 			local root = rootOf(player)
@@ -295,7 +355,7 @@ function Nests.start()
 	end
 	Dig.onReset(function()
 		for _, n in nests do
-			Nests.returnEgg(n)
+			Nests.returnEgg(n, true)
 			if n.busy then n.abort = true end -- a chasing guard goes home at once
 		end
 	end)
@@ -310,7 +370,7 @@ function Nests.start()
 		while true do
 			task.wait(0.5)
 			for _, n in nests do
-				if not n.present and n.respawnAt > 0 and os.clock() >= n.respawnAt then Nests.returnEgg(n) end
+				if not n.present and n.respawnAt > 0 and os.clock() >= n.respawnAt then Nests.returnEgg(n, true) end
 				for _, p in playersInside(n) do Goals.done(p, 2) end
 			end
 		end

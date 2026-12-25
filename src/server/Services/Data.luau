@@ -4,7 +4,8 @@ local Players = game:GetService("Players")
 local ProfileStore = require(script.Parent.Parent.Packages.ProfileStore)
 
 export type PetSave = { id: string, rarity: string }
-export type IncubatorSave = { egg: string, started: number }
+-- floor: the rarity floor the egg showed in its nest (the "chase home" probe); nil = none
+export type IncubatorSave = { egg: string, started: number, floor: string? }
 export type SaveData = {
 	coins: number,
 	shovel: number,

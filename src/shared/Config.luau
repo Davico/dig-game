@@ -130,7 +130,7 @@ Config.CHASE_HOME = {
 	trapDizzy = 2, trapCooldown = 4,
 	stumble = 0.6, touchPause = 0.8, protect = 2,
 	burrowTime = 0.5, rumble = 0.6, popBehind = 12, popTime = 0.3, stuckTime = 1.5, homeBurrow = 0.6,
-	tierWeights = { common = 70, rare = 25, epic = 5 } :: { [string]: number },
+	tierWeights = { common = 85, rare = 12, epic = 3 } :: { [string]: number },
 }
 local PROBE = Config.CHASE_HOME.on
 

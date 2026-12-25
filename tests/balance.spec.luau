@@ -1,4 +1,5 @@
 -- source: src/shared/Config.luau
+-- with: src/shared/EggFloor.luau
 -- The time model: with the real Config numbers, when does a typical player reach each step? Prints the table, and
 -- fails when a balance change moves a step too far from its target. Also: the way home from the deepest nest.
 --
@@ -11,9 +12,11 @@
 -- The "chase home" probe (Config.CHASE_HOME.on) makes the Meadow Egg round short: about 50 s to the first egg in the
 -- incubator (the first egg opened within 60 s), then about 60 s a round (tests/home_chase.spec.luau models the parts;
 -- these add room for looking around and mistakes). Fewer coins from digging per round: the nests are shallow.
--- A faster first loop moves every later step earlier; the probe's targets say where they land now.
+-- A faster first loop and the rarity floors over badger nests (better Meadow pets) move every later step earlier;
+-- the probe's targets say where they land now.
 local C = load(configEnv())
 local PROBE = C.CHASE_HOME.on
+local EggFloor = loadWith("src/shared/EggFloor.luau", {})
 
 local TRIPS = {
 	grass = if PROBE then { first = 50, loop = 60, dig = 6 } else { first = 160, loop = 110, dig = 10 },
@@ -21,7 +24,7 @@ local TRIPS = {
 	crystal = { first = 360, loop = 240, dig = 110 },
 }
 local TARGETS = if PROBE
-	then { { "egg grass", 1 }, { "Stone", 3 }, { "egg clay", 8 }, { "Iron", 14 }, { "egg crystal", 22 } }
+	then { { "egg grass", 1 }, { "Stone", 2 }, { "egg clay", 7.5 }, { "Iron", 13 }, { "egg crystal", 21 } }
 	else { { "egg grass", 3 }, { "Stone", 5 }, { "egg clay", 12 }, { "Iron", 20 }, { "egg crystal", 30 } }
 local TOLERANCE = 0.2
 
@@ -30,6 +33,8 @@ local function averageMult(): number
 	for _, r in C.RARITIES do w += r.weight; sum += r.weight * r.mult end
 	return sum / w
 end
+-- the probe's rarity floors over badger nests make Meadow pets better on average (EggFloor), by this much
+local GRASS_BOOST = if PROBE then EggFloor.averageMult(C.RARITIES, C.CHASE_HOME.tierWeights) / averageMult() else 1
 
 -- seconds until each step, for pets worth `mult` x their egg's base
 local function model(mult: number): { [string]: number }
@@ -52,7 +57,7 @@ local function model(mult: number): { [string]: number }
 			wait(C.EGGS[egg].hatchSeconds)
 			at["egg " .. egg] = t
 		end
-		income += C.EGGS[egg].base * mult
+		income += C.EGGS[egg].base * mult * (if egg == "grass" then GRASS_BOOST else 1)
 		-- at the plot: buy every shovel we can afford (10 s at the shop each)
 		while C.SHOVELS[shovel + 1] and coins >= C.SHOVELS[shovel + 1].price do
 			wait(10)
@@ -117,5 +122,20 @@ case("the way home from the deepest nest takes less than 60 s, and the ladders a
 		print(`    climbing {string.format("%.1f", climb)} studs/s: {studs} studs, {ladders} ladders in {taps} taps: {math.floor(ready)} s with ladders ready, {math.floor(placing)} s placing them`)
 		if placing >= 60 then error(`{placing} s at {climb} studs/s`) end
 	end
+end)
+case("rarity floors: Meadow pets a little better on average; picking the best of the nearest 3 nests stays sane", function()
+	if not PROBE then return end
+	local w = C.CHASE_HOME.tierWeights
+	local total = w.common + w.rare + w.epic
+	local pc, pr, pe = w.common / total, w.rare / total, w.epic / total
+	-- the best floor among 3 nests
+	local none = pc ^ 3
+	local epic = 1 - (1 - pe) ^ 3
+	local rare = 1 - none - epic
+	local function avgFrom(id: string): number return EggFloor.averageMult(C.RARITIES, { [id] = 1 }) end
+	local best3 = none * avgFrom("common") + rare * avgFrom("rare") + epic * avgFrom("epic")
+	print(string.format("    Meadow pet: %.2fx plain, %.2fx with floors, %.2fx always taking the best of 3 nests", averageMult(), averageMult() * GRASS_BOOST, best3))
+	if GRASS_BOOST > 2 then error(`floors double the income: {GRASS_BOOST}`) end
+	if best3 > 3 * averageMult() then error(`best of 3: {best3}`) end
 end)
 finish()

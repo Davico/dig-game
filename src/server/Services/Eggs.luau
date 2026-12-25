@@ -7,6 +7,7 @@ local Net = require(Shared.Net)
 local Data = require(script.Parent.Data)
 local Goals = require(script.Parent.Goals)
 local Models = require(Shared.Models)
+local EggFloor = require(Shared.EggFloor)
 local Plots = require(script.Parent.Plots)
 local Nests = require(script.Parent.Nests)
 local Pets = require(script.Parent.Pets)
@@ -14,7 +15,7 @@ local Pets = require(script.Parent.Pets)
 local Eggs = {}
 -- the "chase home" probe: the badger's "MY EGG! ❗" says it all at the theft, and the plot says SAFE
 local PROBE = Config.CHASE_HOME.on
-type Carry = { egg: string, nest: Nests.Nest, model: Model }
+type Carry = { egg: string, nest: Nests.Nest, model: Model, floor: string? } -- floor: the rarity floor it showed
 local carrying: { [Player]: Carry } = {}
 local incubatorViews: { [Player]: { [number]: { model: Model?, label: TextLabel?, prompt: ProximityPrompt? } } } = {}
 
@@ -63,7 +64,7 @@ local function take(player: Player, n: Nests.Nest)
 	weld.Part0, weld.Part1 = head, core
 	weld.Parent = core
 	model.Parent = char
-	carrying[player] = { egg = n.def.egg, nest = n, model = model }
+	carrying[player] = { egg = n.def.egg, nest = n, model = model, floor = n.folder:GetAttribute("Floor") :: string? }
 	Nests.eggTaken(n, player)
 	setSpeed(player, true)
 	player:SetAttribute("Carrying", n.def.egg)
@@ -74,13 +75,11 @@ local function take(player: Player, n: Nests.Nest)
 end
 
 -- ---------------- incubators ----------------
-local function rollRarity(): Config.Rarity
-	local total = 0
-	for _, r in Config.RARITIES do total += r.weight end
-	local x = math.random() * total
+-- the usual weights, never below the floor the egg showed in its nest (EggFloor; nil: any rarity)
+local function rollRarity(floor: string?): Config.Rarity
+	local id = EggFloor.roll(Config.RARITIES :: any, floor, math.random()).id
 	for _, r in Config.RARITIES do
-		x -= r.weight
-		if x <= 0 then return r end
+		if r.id == id then return r end
 	end
 	return Config.RARITIES[1]
 end
@@ -102,7 +101,7 @@ local function openEgg(player: Player, slot: number)
 	local def = Config.EGGS[inc.egg]
 	if os.time() - inc.started < def.hatchSeconds then return end
 	d.incubators[tostring(slot)] = nil
-	local rarity = rollRarity()
+	local rarity = rollRarity(inc.floor)
 	local pet = petFor(inc.egg, rarity.id)
 	table.insert(d.pets, { id = pet.id, rarity = rarity.id })
 	d.hatched += 1
@@ -164,7 +163,7 @@ local function placeEgg(player: Player)
 	if not c or not d then return end
 	for slot = 1, Config.INCUBATORS do
 		if not d.incubators[tostring(slot)] then
-			d.incubators[tostring(slot)] = { egg = c.egg, started = os.time() }
+			d.incubators[tostring(slot)] = { egg = c.egg, started = os.time(), floor = c.floor }
 			carrying[player] = nil
 			c.model:Destroy()
 			setSpeed(player, false)
