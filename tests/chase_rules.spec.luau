@@ -25,6 +25,12 @@ case("on the first egg it never gets faster than the carrier", function()
 	eq(R.speed(cfg, 100, true), cfg.firstEggSpeed, "top")
 	if cfg.firstEggSpeed >= CARRY then error(`first egg speed {cfg.firstEggSpeed} not below {CARRY}`) end
 end)
+case("after a chase it sleeps long: a calm moment before the next try", function()
+	eq(R.sleepFor(cfg, false, 0), cfg.sleepMin, "normal, shortest")
+	eq(R.sleepFor(cfg, false, 1), cfg.sleepMax, "normal, longest")
+	eq(R.sleepFor(cfg, true, 0), cfg.restAfterChase, "after a chase")
+	if cfg.restAfterChase < 2 * cfg.sleepMax then error(`rest {cfg.restAfterChase} is not much longer than a nap`) end
+end)
 case("keeps chasing while nothing is wrong", function()
 	eq(R.giveUp(cfg, situation({})), nil, "nothing")
 end)

@@ -194,7 +194,6 @@ local function chase(n: Nest, b: Badger, walker: Walker.Walker, target: Player):
 	b.bubble.Text = "❗"
 	b.bubble.TextColor3 = Color3.fromRGB(255, 80, 60)
 	angry(b, true)
-	Goals.toast(target, "Run! Badgers can't climb ladders 🪜", Color3.fromRGB(255, 170, 60))
 	local runAt = os.clock() + cfg.headStart
 	local nextPath = 0
 	local reached = true
@@ -245,7 +244,9 @@ local function chase(n: Nest, b: Badger, walker: Walker.Walker, target: Player):
 	if why == "caught" then
 		bonk(target, walker.pos, n, nil, "caught") -- Eggs says the egg went back to the nest
 	elseif why == "time" or why == "far" or why == "above" then
-		Goals.toast(target, "You escaped! 🎉", Color3.fromRGB(140, 255, 150))
+		-- why it worked: up a ladder it cannot follow, or it gave up
+		local text = if why == "above" then "You escaped! Badgers can't climb ladders 🪜🎉" else "You escaped! 🎉"
+		Goals.toast(target, text, Color3.fromRGB(140, 255, 150))
 	end
 	return why
 end
@@ -287,6 +288,7 @@ local function runBadger(n: Nest, b: Badger)
 	local rest = b.rest
 	local eyeSize = b.eyes.Size
 	local walker = Walker.new(b.model, BODY_HEIGHT, Dig.isAir)
+	local afterChase = false -- the next sleep is a long one: a calm moment after a chase
 	local cap = n.label:FindFirstChildOfClass("UITextSizeConstraint")
 	local function say(text: string, color: Color3, size: number)
 		n.label.Text = text
@@ -300,7 +302,8 @@ local function runBadger(n: Nest, b: Badger)
 		b.eyes.Size = eyeSize
 		b.body.CFrame = rest
 		say("💤 Zzz...", Color3.fromRGB(190, 220, 255), 24)
-		task.wait(cfg.sleepMin + math.random() * (cfg.sleepMax - cfg.sleepMin))
+		task.wait(ChaseRules.sleepFor(cfg, afterChase, math.random()))
+		afterChase = false
 		-- waking up: heard now, and seen (wiggle, squinting eyes, big ❗)
 		n.folder:SetAttribute("Badger", "waking")
 		say("❗ waking up...", Color3.fromRGB(255, 160, 40), 34)
@@ -344,6 +347,7 @@ local function runBadger(n: Nest, b: Badger)
 			n.busy, n.abort = true, false
 			local why = chase(n, b, walker, target)
 			goHome(n, b, walker, why)
+			afterChase = true
 			n.busy, n.abort = false, false
 		end
 	end

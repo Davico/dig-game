@@ -2,6 +2,7 @@
 -- When a nest guard chases, how fast, when it catches you and when it gives up. Pure: numbers come in as cfg
 -- (Config.BADGER), so tests/chase_rules.spec.luau runs it in the Luau CLI.
 export type Cfg = {
+	sleepMin: number, sleepMax: number, restAfterChase: number,
 	speedStart: number, speedGain: number, speedMax: number, firstEggSpeed: number,
 	chaseTime: number, leash: number, giveUpAbove: number, aboveHold: number,
 	catchRange: number, catchHeight: number, catchBelow: number,
@@ -20,6 +21,13 @@ export type Situation = {
 export type Mover = { player: any, carrying: boolean, chasable: boolean, dist: number }
 
 local ChaseRules = {}
+
+-- how long it sleeps before it wakes up again (r: a random number 0..1). After a chase it sleeps long:
+-- tension, then relief, and a calm moment before the next try
+function ChaseRules.sleepFor(cfg: Cfg, afterChase: boolean, r: number): number
+	if afterChase then return cfg.restAfterChase end
+	return cfg.sleepMin + r * (cfg.sleepMax - cfg.sleepMin)
+end
 
 -- starts a little slower than someone carrying an egg and slowly gets a little faster.
 -- On the very first egg (nothing hatched yet) it never gets faster than firstEggSpeed, so a beginner gets away.
