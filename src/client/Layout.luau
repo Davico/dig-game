@@ -4,6 +4,7 @@
 --   right edge: our player list (wide when open, just its button when closed)
 --   middle band: the goal bar and toasts, centered between the two
 --   bottom: empty on purpose (joystick left, jump right, tool bar in the middle)
+--   the TRAP button (only during a badger chase in the "chase home" probe): right, just above the jump button
 
 export type Rect = { x: number, y: number, w: number, h: number }
 export type Sizes = {
@@ -19,6 +20,7 @@ export type Sizes = {
 	soundText: number,
 	listButton: number, -- the player list toggle (square)
 	listWidth: number, -- the open player list
+	listMaxH: number, -- the open player list is never taller (it stays above the TRAP button while that shows)
 	listRow: number,
 	listText: number,
 	goal: Rect,
@@ -27,6 +29,8 @@ export type Sizes = {
 	toastHeight: number,
 	toastText: number,
 	maxToasts: number,
+	trap: Rect, -- the TRAP button (square)
+	trapText: number,
 }
 
 local Layout = {}
@@ -38,8 +42,16 @@ function Layout.isPhone(viewport: Vector2, touch: boolean): boolean
 	return touch and math.min(viewport.X, viewport.Y) < 500
 end
 
--- size: the HUD's usable size (inside the safe insets); listOpen: our player list is showing
-function Layout.compute(size: Vector2, phone: boolean, listOpen: boolean): Sizes
+-- Roblox's jump button on touch screens (PlayerModule's TouchJump): 70 px at (W - 95, H - 90) on small screens,
+-- 120 px at (W - 170, H - 210) on bigger ones. A computer has none; the TRAP button sits in the same place there.
+function Layout.jumpRect(size: Vector2, phone: boolean): Rect
+	if phone then return { x = size.X - 95, y = size.Y - 90, w = 70, h = 70 } end
+	return { x = size.X - 170, y = size.Y - 210, w = 120, h = 120 }
+end
+
+-- size: the HUD's usable size (inside the safe insets); listOpen: our player list is showing;
+-- trapOn: the TRAP button shows (toasts and the open list stay above it)
+function Layout.compute(size: Vector2, phone: boolean, listOpen: boolean, trapOn: boolean?): Sizes
 	local m = if phone then 8 else 12
 	local colW = if phone then 132 else 190
 	local coinH = if phone then 44 else 56
@@ -63,10 +75,17 @@ function Layout.compute(size: Vector2, phone: boolean, listOpen: boolean): Sizes
 	local bandW = math.max(0, bandRight - bandLeft)
 	local goalW = math.min(bandW, GOAL_MAX_WIDTH)
 	local goal = { x = bandLeft + (bandW - goalW) / 2, y = m, w = goalW, h = goalH }
-	-- toasts stack under the goal bar but stay out of the bottom 40% (joystick, jump, tool bar)
+	-- the TRAP button: right above the jump button, centered on it
+	local jump = Layout.jumpRect(size, phone)
+	local trapSide = if phone then 64 else 96
+	local trap = { x = jump.x + (jump.w - trapSide) / 2, y = jump.y - 12 - trapSide, w = trapSide, h = trapSide }
+	-- toasts stack under the goal bar but stay out of the bottom 40% (joystick, jump, tool bar), and above TRAP
 	local toastH = if phone then 32 else 40
 	local toastY = goal.y + goalH + 6
-	local maxToasts = math.clamp(math.floor((size.Y * 0.6 - toastY) / (toastH + 6)), 1, 4)
+	local toastBottom = if trapOn then math.min(size.Y * 0.6, trap.y - 6) else size.Y * 0.6
+	local maxToasts = math.clamp(math.floor((toastBottom - toastY) / (toastH + 6)), 1, 4)
+	local listTop = m + listButton + 4
+	local listMaxH = if trapOn then math.max(0, trap.y - m - listTop) else math.huge
 	local toasts = { x = goal.x, y = toastY, w = goalW, h = maxToasts * (toastH + 6) }
 
 	return {
@@ -82,6 +101,7 @@ function Layout.compute(size: Vector2, phone: boolean, listOpen: boolean): Sizes
 		soundText = if phone then 22 else 26,
 		listButton = listButton,
 		listWidth = listWidth,
+		listMaxH = listMaxH,
 		listRow = if phone then 24 else 28,
 		listText = if phone then 15 else 18,
 		goal = goal,
@@ -90,6 +110,8 @@ function Layout.compute(size: Vector2, phone: boolean, listOpen: boolean): Sizes
 		toastHeight = toastH,
 		toastText = if phone then 18 else 24,
 		maxToasts = maxToasts,
+		trap = trap,
+		trapText = if phone then 18 else 26,
 	}
 end
 

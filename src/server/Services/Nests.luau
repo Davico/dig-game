@@ -9,6 +9,7 @@ local Grid = require(Shared.Grid)
 local Net = require(Shared.Net)
 local Models = require(Shared.Models)
 local NestShape = require(Shared.NestShape)
+local TrapRules = require(Shared.TrapRules)
 local Data = require(script.Parent.Data)
 local Dig = require(script.Parent.Dig)
 local Goals = require(script.Parent.Goals)
@@ -16,6 +17,7 @@ local Plots = require(script.Parent.Plots)
 local Guard = script.Parent.Parent.Guard
 local NestKit = require(Guard.NestKit)
 local EchoRules = require(Guard.EchoRules)
+local HomeChase = require(Guard.HomeChase)
 
 local GUARDS: { [string]: NestKit.Guard } = {
 	badger = require(Guard.Badger) :: NestKit.Guard,
@@ -251,6 +253,26 @@ function Nests.reserveChambers()
 	end
 end
 
+-- the TRAP button (the "chase home" probe): dig the floor block the player just ran over, once per trapCooldown.
+-- The server picks the block; the client only says "now". Breaking it makes it a trap (HomeChase listens to Dig).
+local trapReady: { [Player]: number } = {}
+local function onTrap(player: Player)
+	local cfg = Config.CHASE_HOME
+	local now = os.clock()
+	if not cfg.on or now < (trapReady[player] or 0) or not HomeChase.chaseOf(player) then return end
+	local feet = feetOf(player)
+	if not feet then return end
+	local cell = TrapRules.pick(HomeChase.trailOf(player), feet, function(x: number, y: number, z: number): boolean
+		return not Dig.isAir(x, y, z) and (y == 0 or Dig.isAir(x, y - 1, z))
+	end)
+	if cell and Dig.breakFor(player, cell.X, cell.Y, cell.Z) then
+		trapReady[player] = now + cfg.trapCooldown
+		Net.get("Trap"):FireClient(player, cfg.trapCooldown, cell.X, cell.Y, cell.Z) -- the client shows it breaking
+	else
+		Net.get("Trap"):FireClient(player, 0) -- nothing to dig here (the client shows it)
+	end
+end
+
 function Nests.start()
 	for i, d in Config.NESTS do
 		local n = buildNest(i, d)
@@ -277,9 +299,11 @@ function Nests.start()
 			if n.busy then n.abort = true end -- a chasing guard goes home at once
 		end
 	end)
+	Net.get("Trap").OnServerEvent:Connect(onTrap)
 	Players.PlayerRemoving:Connect(function(p)
 		thefts[p] = nil
 		chasedBy[p] = nil
+		trapReady[p] = nil
 	end)
 	-- respawn eggs and notice players arriving in a nest
 	task.spawn(function()

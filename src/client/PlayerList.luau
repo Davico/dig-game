@@ -56,7 +56,9 @@ local function redraw()
 			end
 		end
 	end
-	panel.Size = UDim2.fromOffset(s.listWidth, #list * s.listRow + 12)
+	-- never taller than Layout allows (above the TRAP button during a chase: the rows past that are cut off)
+	panel.Size = UDim2.fromOffset(s.listWidth, math.min(#list * s.listRow + 12, s.listMaxH))
+	panel.ClipsDescendants = true
 end
 
 local function addRow(p: Player)

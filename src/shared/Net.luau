@@ -5,7 +5,9 @@ local RunService = game:GetService("RunService")
 
 -- Fx: server -> one player, a sound cue ("buy", "caught", "wrong"); SetMuted: client -> server, the sound button
 -- SoundTest: server -> one player, the /soundtest dev command
-local NAMES = { "Dig", "PlaceLadder", "Reveal", "Toast", "Hover", "Home", "Fx", "SetMuted", "SoundTest" }
+-- Trap: client -> server, the TRAP button was pressed; server -> client, the seconds until it is ready again and the
+-- cell it dug (0 and no cell: nothing could be dug)
+local NAMES = { "Dig", "PlaceLadder", "Reveal", "Toast", "Hover", "Home", "Fx", "SetMuted", "SoundTest", "Trap" }
 -- effects only: losing one now and then is fine, and they never wait behind other messages
 local UNRELIABLE = { "DigFx" }
 

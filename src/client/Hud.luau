@@ -10,6 +10,7 @@ local Net = require(Shared.Net)
 local Layout = require(script.Parent.Layout)
 local PlayerList = require(script.Parent.PlayerList)
 local Sfx = require(script.Parent.Sfx)
+local TrapButton = require(script.Parent.TrapButton)
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
@@ -211,7 +212,7 @@ function Hud.start(): ScreenGui
 	local function apply()
 		local screen = gui.AbsoluteSize
 		local phone = Layout.isPhone(camera.ViewportSize, UserInputService.TouchEnabled)
-		local s = Layout.compute(screen, phone, PlayerList.isOpen())
+		local s = Layout.compute(screen, phone, PlayerList.isOpen(), TrapButton.visible())
 		sizes = s
 		Layout.place(coinBox, s.coins)
 		maxText(coinText, s.coinText)
@@ -236,6 +237,7 @@ function Hud.start(): ScreenGui
 			if f:IsA("Frame") then f.Size = UDim2.new(1, 0, 0, s.toastHeight) end
 		end
 		PlayerList.apply(s, screen)
+		TrapButton.apply(s)
 	end
 
 	-- replace: the server wants this one alone on screen (during a chase: one message at a time)
@@ -267,6 +269,9 @@ function Hud.start(): ScreenGui
 	end)
 
 	PlayerList.start(gui, not Layout.isPhone(camera.ViewportSize, UserInputService.TouchEnabled))
+	TrapButton.start(gui, function()
+		if sizes then apply() end
+	end)
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(apply)
 	PlayerList.Changed:Connect(apply)
 	apply()

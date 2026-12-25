@@ -19,8 +19,9 @@ for _, sc in screens do
 	local name, w, h, touch = sc[1], sc[2], sc[3], sc[4]
 	local phone = L.isPhone(v2(w, h + TOPBAR), touch)
 	for _, open in { false, true } do
-		case(`{name}, player list {if open then "open" else "closed"}`, function()
-			local s = L.compute(v2(w, h), phone, open)
+		for _, trapOn in { false, true } do
+		case(`{name}, player list {if open then "open" else "closed"}{if trapOn then ", TRAP button" else ""}`, function()
+			local s = L.compute(v2(w, h), phone, open, trapOn)
 			local rects = {
 				coins = s.coins,
 				income = s.income,
@@ -30,7 +31,8 @@ for _, sc in screens do
 				toasts = s.toasts,
 				listButton = { x = w - s.margin - s.listButton, y = s.margin, w = s.listButton, h = s.listButton },
 			}
-			if open then rects.list = { x = w - s.margin - s.listWidth, y = s.margin + s.listButton + 4, w = s.listWidth, h = 8 * s.listRow + 12 } end
+			if open then rects.list = { x = w - s.margin - s.listWidth, y = s.margin + s.listButton + 4, w = s.listWidth, h = math.min(8 * s.listRow + 12, s.listMaxH) } end
+			if trapOn then rects.trap = s.trap end
 			local names = {}
 			for k in rects do table.insert(names, k) end
 			table.sort(names)
@@ -41,9 +43,19 @@ for _, sc in screens do
 			end
 			if s.goal.w < 260 then error(`goal bar too narrow: {s.goal.w}`) end
 			for k, r in rects do
-				if k ~= "list" and r.y + r.h > h * 0.6 then error(`{k} reaches the bottom 40%`) end
+				if k ~= "list" and k ~= "trap" and r.y + r.h > h * 0.6 then error(`{k} reaches the bottom 40%`) end
+			end
+			if trapOn then
+				-- right side, above the jump button, on the screen, big enough for a thumb
+				local t, jump = s.trap, L.jumpRect(v2(w, h), phone)
+				if overlap(t, jump) then error("TRAP covers the jump button") end
+				if t.y + t.h > jump.y then error("TRAP is not above the jump button") end
+				if t.x < w / 2 or t.x + t.w > w or t.y < 0 then error(`TRAP at {t.x},{t.y} is off its place`) end
+				if t.w < 60 then error(`TRAP too small: {t.w}`) end
+				if s.maxToasts < 1 then error("no room for a message") end
 			end
 		end)
+		end
 	end
 end
 case("the list closed gives the goal bar more room on a phone", function()
