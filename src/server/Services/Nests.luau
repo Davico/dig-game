@@ -288,7 +288,7 @@ local function runBadger(n: Nest, b: Badger)
 	local rest = b.rest
 	local eyeSize = b.eyes.Size
 	local walker = Walker.new(b.model, BODY_HEIGHT, Dig.isAir)
-	local afterChase = false -- the next sleep is a long one: a calm moment after a chase
+	local after: ChaseRules.Rest? = nil -- the next sleep after a chase: a calm moment
 	local cap = n.label:FindFirstChildOfClass("UITextSizeConstraint")
 	local function say(text: string, color: Color3, size: number)
 		n.label.Text = text
@@ -302,8 +302,8 @@ local function runBadger(n: Nest, b: Badger)
 		b.eyes.Size = eyeSize
 		b.body.CFrame = rest
 		say("💤 Zzz...", Color3.fromRGB(190, 220, 255), 24)
-		task.wait(ChaseRules.sleepFor(cfg, afterChase, math.random()))
-		afterChase = false
+		task.wait(ChaseRules.sleepFor(cfg, after, math.random()))
+		after = nil
 		-- waking up: heard now, and seen (wiggle, squinting eyes, big ❗)
 		n.folder:SetAttribute("Badger", "waking")
 		say("❗ waking up...", Color3.fromRGB(255, 160, 40), 34)
@@ -347,7 +347,7 @@ local function runBadger(n: Nest, b: Badger)
 			n.busy, n.abort = true, false
 			local why = chase(n, b, walker, target)
 			goHome(n, b, walker, why)
-			afterChase = true
+			after = ChaseRules.restKind(why)
 			n.busy, n.abort = false, false
 		end
 	end

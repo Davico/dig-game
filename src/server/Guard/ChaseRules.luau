@@ -2,7 +2,7 @@
 -- When a nest guard chases, how fast, when it catches you and when it gives up. Pure: numbers come in as cfg
 -- (Config.BADGER), so tests/chase_rules.spec.luau runs it in the Luau CLI.
 export type Cfg = {
-	sleepMin: number, sleepMax: number, restAfterChase: number,
+	sleepMin: number, sleepMax: number, restAfterEscape: number, restAfterCatch: number,
 	speedStart: number, speedGain: number, speedMax: number, firstEggSpeed: number,
 	chaseTime: number, leash: number, giveUpAbove: number, aboveHold: number,
 	catchRange: number, catchHeight: number, catchBelow: number,
@@ -22,10 +22,20 @@ export type Mover = { player: any, carrying: boolean, chasable: boolean, dist: n
 
 local ChaseRules = {}
 
--- how long it sleeps before it wakes up again (r: a random number 0..1). After a chase it sleeps long:
--- tension, then relief, and a calm moment before the next try
-function ChaseRules.sleepFor(cfg: Cfg, afterChase: boolean, r: number): number
-	if afterChase then return cfg.restAfterChase end
+export type Rest = "escaped" | "caught"
+
+-- what kind of rest a chase that stopped for this reason earns (nil: just a normal nap, e.g. the player left)
+function ChaseRules.restKind(why: string): Rest?
+	if why == "time" or why == "far" or why == "above" then return "escaped" end
+	if why == "caught" then return "caught" end
+	return nil
+end
+
+-- how long it sleeps before it wakes up again (r: a random number 0..1). After an escape it sleeps long:
+-- tension, then relief, and a calm moment. After a catch a bit shorter, so the next try comes sooner.
+function ChaseRules.sleepFor(cfg: Cfg, after: Rest?, r: number): number
+	if after == "escaped" then return cfg.restAfterEscape end
+	if after == "caught" then return cfg.restAfterCatch end
 	return cfg.sleepMin + r * (cfg.sleepMax - cfg.sleepMin)
 end
 

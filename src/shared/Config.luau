@@ -107,14 +107,15 @@ Config.EGG_RESPAWN = 45
 --   giveUpAbove/aboveHold: you are this many blocks above it, where it cannot walk, for this long (a ladder)
 --   catchRange: studs sideways for a bonk; catchHeight/catchBelow: your feet at most this much above / below its feet
 --   repath: seconds between path updates; confused: seconds of ❓; returnSpeed: walking home
---   restAfterChase: after every chase it sleeps this long (a calm moment), instead of sleepMin..sleepMax
+--   restAfterEscape: after you got away it sleeps this long (a calm moment), instead of sleepMin..sleepMax
+--   restAfterCatch: after it caught you it sleeps this long: still a breather, but a new try comes sooner
 Config.BADGER = {
 	sleepMin = 3.5, sleepMax = 6, warn = 0.8, awakeMin = 1.6, awakeMax = 2.6, moveTolerance = 2.5, push = 70,
 	react = 0.5, headStart = 1,
 	speedStart = 11, speedGain = 1.5, speedMax = 14.5, firstEggSpeed = 11,
 	chaseTime = 10, leash = 14, giveUpAbove = 2, aboveHold = 0.5,
 	catchRange = 4, catchHeight = 3, catchBelow = 2,
-	repath = 0.25, confused = 1.5, returnSpeed = 8, restAfterChase = 15,
+	repath = 0.25, confused = 1.5, returnSpeed = 8, restAfterEscape = 15, restAfterCatch = 8,
 }
 -- how nest guards move (Guard/Walker): falling speed in studs/s
 Config.GUARD = { fallSpeed = 30 }
