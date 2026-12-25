@@ -223,6 +223,10 @@ local function show(gui: ScreenGui, petId: string, rarityId: string, rate: numbe
 			local m = Models.pet(def, rarity, CFrame.new(PET_AT))
 			m.Parent = vp
 			pet = m
+			-- a big pet (the phoenix) still fits: step the camera back until its largest side fits the view
+			local size = m:GetExtentsSize()
+			local fit = math.max(size.X, size.Y) * 0.62 / math.tan(math.rad(cam.FieldOfView / 2))
+			if fit > 11 then cam.CFrame = CFrame.lookAt(Vector3.new(0, 2.4, -fit), Vector3.new(0, 1.4 + (size.Y - 3) * 0.3, 0)) end
 		end
 		for _, title in titles do
 			local l, sc = title.label, title.scale

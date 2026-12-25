@@ -92,13 +92,19 @@ Config.PETS = {
 	{ id = "armadillo", name = "Armadillo", egg = "clay", rarity = "rare", body = Color3.fromRGB(200, 160, 110), accent = Color3.fromRGB(150, 110, 70), shape = "armadillo" },
 	{ id = "owl", name = "Cave Owl", egg = "clay", rarity = "epic", body = Color3.fromRGB(150, 120, 220), accent = Color3.fromRGB(255, 230, 120), shape = "bird" },
 	{ id = "lavadragon", name = "Lava Dragon", egg = "clay", rarity = "legendary", body = Color3.fromRGB(230, 70, 50), accent = Color3.fromRGB(255, 200, 60), shape = "dragon" },
+	{ id = "glowsnail", name = "Glow Snail", egg = "crystal", rarity = "common", body = Color3.fromRGB(170, 230, 210), accent = Color3.fromRGB(120, 95, 230), shape = "snail" },
+	{ id = "crystalbat", name = "Crystal Bat", egg = "crystal", rarity = "uncommon", body = Color3.fromRGB(90, 80, 140), accent = Color3.fromRGB(140, 200, 255), shape = "bat" },
+	{ id = "gemcrab", name = "Gem Crab", egg = "crystal", rarity = "rare", body = Color3.fromRGB(240, 120, 110), accent = Color3.fromRGB(110, 240, 255), shape = "crab" },
+	{ id = "axolotl", name = "Star Axolotl", egg = "crystal", rarity = "epic", body = Color3.fromRGB(255, 170, 210), accent = Color3.fromRGB(255, 90, 180), shape = "axolotl" },
+	{ id = "phoenix", name = "Prism Phoenix", egg = "crystal", rarity = "legendary", body = Color3.fromRGB(255, 250, 240), accent = Color3.fromRGB(255, 200, 60), shape = "phoenix" },
 } :: { PetDef }
 
-export type EggDef = { id: string, name: string, base: number, hatchSeconds: number, color: Color3, spots: Color3 }
--- base = coins per second of a common pet from this egg (rarity multiplies it)
+export type EggDef = { id: string, name: string, base: number, hatchSeconds: number, color: Color3, spots: Color3, shards: boolean? }
+-- base = coins per second of a common pet from this egg (rarity multiplies it); shards: glowing crystals on the shell
 Config.EGGS = {
 	grass = { id = "grass", name = "Meadow Egg", base = 1, hatchSeconds = 20, color = Color3.fromRGB(190, 240, 150), spots = Color3.fromRGB(90, 180, 80) },
 	clay = { id = "clay", name = "Cave Egg", base = 6, hatchSeconds = 45, color = Color3.fromRGB(240, 170, 120), spots = Color3.fromRGB(170, 90, 60) },
+	crystal = { id = "crystal", name = "Crystal Egg", base = 15, hatchSeconds = 120, color = Color3.fromRGB(170, 240, 255), spots = Color3.fromRGB(150, 110, 240), shards = true },
 } :: { [string]: EggDef }
 
 -- nests are carved into the field: badger nests (freeze when it wakes) and mole gates (repeat the light pattern)

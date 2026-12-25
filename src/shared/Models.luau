@@ -65,6 +65,13 @@ function Models.egg(eggId: string, at: CFrame): Model
 		local a = i * 1.05
 		ball(m, Vector3.new(0.7, 0.7, 0.7), def.spots, at * CFrame.new(math.cos(a) * 1.15, math.sin(i * 2.3) * 0.9, math.sin(a) * 1.15))
 	end
+	if def.shards then
+		-- a crystal egg: little glowing crystals stick out of the shell
+		for i = 1, 4 do
+			local a = i * math.pi / 2 + 0.4
+			Models.part({ size = Vector3.new(0.35, 0.9, 0.35), color = def.spots:Lerp(Color3.new(1, 1, 1), 0.3), cf = at * CFrame.new(math.cos(a) * 1.25, (i % 2) * 0.8 - 0.3, math.sin(a) * 1.25) * CFrame.Angles(math.sin(a) * 0.7, 0, -math.cos(a) * 0.7), material = Enum.Material.Neon }, m)
+		end
+	end
 	local light = Instance.new("PointLight")
 	light.Color = def.color
 	light.Range = 10
@@ -74,47 +81,191 @@ function Models.egg(eggId: string, at: CFrame): Model
 	return m
 end
 
--- a pet built from balls; the shape adds ears, beak, spikes or wings
+-- eyes looking forward (-Z), centered at `at`
+local function eyes(m: Model, at: CFrame, spread: number, size: number?)
+	local k = size or 1
+	for _, s in { -1, 1 } do
+		ball(m, Vector3.new(0.55, 0.55, 0.3) * k, Color3.new(1, 1, 1), at * CFrame.new(s * spread, 0, 0))
+		ball(m, Vector3.new(0.3, 0.3, 0.2) * k, Color3.fromRGB(30, 30, 40), at * CFrame.new(s * spread, 0, -0.15 * k))
+	end
+end
+
+local function neon(m: Model, size: Vector3, color: Color3, cf: CFrame): Part
+	return Models.part({ size = size, color = color, cf = cf, material = Enum.Material.Neon }, m)
+end
+
+-- the round body and head most pets share
+local function standard(m: Model, def: Config.PetDef, at: CFrame): (Part, Part)
+	local body = ball(m, Vector3.new(3, 2.6, 3.2), def.body, at)
+	local head = ball(m, Vector3.new(2.2, 2.2, 2.2), def.body, at * CFrame.new(0, 1.6, -1.3))
+	eyes(m, at * CFrame.new(0, 1.85, -2.3), 0.45)
+	return body, head
+end
+
+-- each shape builds its own silhouette and returns its body (the PrimaryPart) and head
+type Builder = (m: Model, def: Config.PetDef, at: CFrame) -> (Part, Part)
+local SHAPES: { [string]: Builder } = {}
+
+SHAPES.bird = function(m, def, at)
+	local body, head = standard(m, def, at)
+	Models.part({ size = Vector3.new(0.5, 0.4, 0.8), color = def.accent, cf = at * CFrame.new(0, 1.45, -2.55) }, m)
+	for _, s in { -1, 1 } do ball(m, Vector3.new(0.6, 1.6, 2), def.accent, at * CFrame.new(s * 1.5, 0.2, 0) * CFrame.Angles(0, 0, s * 0.3)) end
+	return body, head
+end
+
+local function earred(m: Model, def: Config.PetDef, at: CFrame, shape: string): (Part, Part)
+	local body, head = standard(m, def, at)
+	for _, s in { -1, 1 } do
+		local h = shape == "bunny" and 2 or 1
+		Models.part({ size = Vector3.new(0.45, h, 0.25), color = shape == "bunny" and def.accent or def.body, cf = at * CFrame.new(s * 0.55, 2.7 + h / 2 - 0.4, -1.2) * CFrame.Angles(0, 0, -s * 0.2) }, m)
+	end
+	if shape == "deer" then
+		for _, s in { -1, 1 } do Models.part({ size = Vector3.new(0.25, 1.6, 0.25), color = def.accent, cf = at * CFrame.new(s * 0.7, 3.4, -1.1) * CFrame.Angles(0, 0, -s * 0.5) }, m) end
+	end
+	if shape == "fox" then ball(m, Vector3.new(1.4, 1.4, 2.6), def.body, at * CFrame.new(0, 0.6, 2)) end
+	return body, head
+end
+SHAPES.bunny = function(m, def, at) return earred(m, def, at, "bunny") end
+SHAPES.fox = function(m, def, at) return earred(m, def, at, "fox") end
+SHAPES.deer = function(m, def, at) return earred(m, def, at, "deer") end
+
+SHAPES.frog = function(m, def, at)
+	local body, head = standard(m, def, at)
+	for _, s in { -1, 1 } do ball(m, Vector3.new(0.9, 0.9, 0.9), def.body, at * CFrame.new(s * 0.6, 2.6, -1.5)) end
+	return body, head
+end
+
+SHAPES.mole = function(m, def, at)
+	local body, head = standard(m, def, at)
+	ball(m, Vector3.new(0.7, 0.6, 0.7), def.accent, at * CFrame.new(0, 1.3, -2.4))
+	return body, head
+end
+
+SHAPES.hedgehog = function(m, def, at)
+	local body, head = standard(m, def, at)
+	for i = 1, 10 do
+		local a = i * 0.63
+		Models.part({ size = Vector3.new(0.3, 1.1, 0.3), color = def.body:Lerp(Color3.new(0, 0, 0), 0.25), cf = at * CFrame.new(math.cos(a) * 1.1, 1.2, math.sin(a) * 1.1 + 0.3) * CFrame.Angles(math.sin(a) * 0.6, 0, -math.cos(a) * 0.6) }, m)
+	end
+	return body, head
+end
+
+SHAPES.armadillo = function(m, def, at)
+	local body, head = standard(m, def, at)
+	for i = -1, 1 do Models.part({ size = Vector3.new(3.2, 0.3, 0.9), color = def.accent, cf = at * CFrame.new(0, 1.25, i * 1) }, m) end
+	return body, head
+end
+
+SHAPES.dragon = function(m, def, at)
+	local body, head = standard(m, def, at)
+	for _, s in { -1, 1 } do
+		Models.part({ size = Vector3.new(2.4, 0.2, 1.6), color = def.accent, cf = at * CFrame.new(s * 2, 1.2, 0.2) * CFrame.Angles(0, 0, s * 0.5) }, m)
+		Models.part({ size = Vector3.new(0.3, 0.9, 0.3), color = def.accent, cf = at * CFrame.new(s * 0.5, 2.9, -1.1) }, m)
+	end
+	return body, head
+end
+
+-- Glow Snail: low and long, a big round shell with a glowing spiral, eyes on stalks
+SHAPES.snail = function(m, def, at)
+	local body = ball(m, Vector3.new(1.7, 1.1, 4.4), def.body, at * CFrame.new(0, -0.7, -0.2))
+	local head = ball(m, Vector3.new(1.4, 1.3, 1.4), def.body, at * CFrame.new(0, -0.3, -2.1))
+	for _, s in { -1, 1 } do
+		Models.part({ size = Vector3.new(0.18, 1, 0.18), color = def.body, cf = at * CFrame.new(s * 0.35, 0.6, -2.2) * CFrame.Angles(0, 0, -s * 0.2) }, m)
+	end
+	eyes(m, at * CFrame.new(0, 1.15, -2.3), 0.45, 0.8)
+	ball(m, Vector3.new(2.4, 2.6, 2.6), def.accent, at * CFrame.new(0, 0.6, 0.6))
+	for i, r in { 2, 1.3, 0.6 } do
+		local ring = neon(m, Vector3.new(0.2, r, r), Color3.fromRGB(150, 255, 230), at * CFrame.new(1.2 + i * 0.02, 0.6 + (2 - r) * 0.15, 0.6 + (2 - r) * 0.1))
+		ring.Shape = Enum.PartType.Cylinder
+	end
+	return body, head
+end
+
+-- Crystal Bat: small body, huge pointed wings and tall ears
+SHAPES.bat = function(m, def, at)
+	local body = ball(m, Vector3.new(1.8, 2.1, 1.8), def.body, at)
+	local head = ball(m, Vector3.new(1.7, 1.6, 1.6), def.body, at * CFrame.new(0, 1.5, -0.3))
+	eyes(m, at * CFrame.new(0, 1.65, -1.1), 0.38)
+	for _, s in { -1, 1 } do
+		Models.part({ size = Vector3.new(0.4, 1.3, 0.25), color = def.body, cf = at * CFrame.new(s * 0.5, 2.6, -0.3) * CFrame.Angles(0, 0, -s * 0.25) }, m)
+		Models.part({ size = Vector3.new(2.6, 0.15, 1.9), color = def.accent, cf = at * CFrame.new(s * 2, 0.8, 0) * CFrame.Angles(0, 0, s * 0.35) }, m)
+		Models.part({ size = Vector3.new(1.8, 0.15, 1.2), color = def.accent, cf = at * CFrame.new(s * 3.7, 1.6, 0.2) * CFrame.Angles(0, 0, s * 0.6) }, m)
+		neon(m, Vector3.new(0.25, 0.6, 0.25), Color3.fromRGB(190, 240, 255), at * CFrame.new(s * 4.5, 2.2, 0.2) * CFrame.Angles(0, 0, s * 0.6))
+	end
+	return body, head
+end
+
+-- Gem Crab: flat and wide, two big claws with gem tips, eyes on short stalks
+SHAPES.crab = function(m, def, at)
+	local body = ball(m, Vector3.new(3.8, 1.4, 2.6), def.body, at * CFrame.new(0, -0.6, 0))
+	local head = body
+	for _, s in { -1, 1 } do
+		Models.part({ size = Vector3.new(0.2, 0.7, 0.2), color = def.body, cf = at * CFrame.new(s * 0.5, 0.3, -1) }, m)
+		ball(m, Vector3.new(1.5, 1.2, 1.7), def.body, at * CFrame.new(s * 2.6, -0.2, -1.6))
+		neon(m, Vector3.new(0.5, 0.5, 0.9), def.accent, at * CFrame.new(s * 2.9, 0.15, -2.6) * CFrame.Angles(0, s * 0.3, 0))
+		neon(m, Vector3.new(0.4, 0.4, 0.7), def.accent, at * CFrame.new(s * 2.3, -0.45, -2.5) * CFrame.Angles(0, -s * 0.3, 0))
+		for k = -1, 1 do
+			Models.part({ size = Vector3.new(1.4, 0.2, 0.2), color = def.body, cf = at * CFrame.new(s * 2, -1.1, k * 0.7) * CFrame.Angles(0, 0, -s * 0.4) }, m)
+		end
+	end
+	eyes(m, at * CFrame.new(0, 0.75, -1), 0.5, 0.8)
+	return body, head
+end
+
+-- Star Axolotl: long and round, three glowing gills on each side of a wide head, a tail fin
+SHAPES.axolotl = function(m, def, at)
+	local body = ball(m, Vector3.new(2, 1.6, 4.2), def.body, at * CFrame.new(0, -0.4, 0.5))
+	local head = ball(m, Vector3.new(2.7, 2, 2.2), def.body, at * CFrame.new(0, 0.3, -1.7))
+	eyes(m, at * CFrame.new(0, 0.55, -2.75), 0.65)
+	for _, s in { -1, 1 } do
+		for k = -1, 1 do
+			neon(m, Vector3.new(0.28, 1.5, 0.28), def.accent, at * CFrame.new(s * 1.75, 0.6 + k * 0.45, -1.6) * CFrame.Angles(0, 0, -s * (0.9 + k * 0.45)))
+		end
+		ball(m, Vector3.new(0.5, 0.4, 0.8), def.body, at * CFrame.new(s * 1, -1.1, -0.4))
+	end
+	Models.part({ size = Vector3.new(0.2, 1.6, 2.6), color = def.accent, cf = at * CFrame.new(0, -0.2, 3.4), transparency = 0.2 }, m)
+	return body, head
+end
+
+-- Prism Phoenix: bigger than every other pet, rainbow crystal wings spread high, a long tail and a crown
+local RAINBOW = { Color3.fromRGB(255, 90, 90), Color3.fromRGB(255, 170, 60), Color3.fromRGB(255, 235, 90), Color3.fromRGB(110, 230, 120), Color3.fromRGB(90, 190, 255), Color3.fromRGB(190, 120, 255) }
+SHAPES.phoenix = function(m, def, at)
+	local k = 1.3
+	local body = ball(m, Vector3.new(3, 3.4, 3) * k, def.body, at * CFrame.new(0, 0.3, 0))
+	local head = ball(m, Vector3.new(2.2, 2.2, 2.2) * k, def.body, at * CFrame.new(0, 2.9, -1))
+	eyes(m, at * CFrame.new(0, 3.2, -2.35), 0.5, 1.1)
+	Models.part({ size = Vector3.new(0.5, 0.45, 0.9), color = Color3.fromRGB(255, 200, 60), cf = at * CFrame.new(0, 2.75, -2.7) }, m)
+	for i = 1, 5 do
+		local a = (i - 3) * 0.35
+		neon(m, Vector3.new(0.3, 0.9 + (if i == 3 then 0.5 else 0), 0.3), RAINBOW[i], at * CFrame.new(math.sin(a) * 0.9, 4.6, -1) * CFrame.Angles(0, 0, -a))
+	end
+	for _, s in { -1, 1 } do
+		for i = 1, 5 do
+			local a = 0.25 + i * 0.22
+			local len = 3.4 + (3 - math.abs(i - 3)) * 0.5
+			neon(m, Vector3.new(0.45, len, 0.8), RAINBOW[i], at * CFrame.new(s * (1.9 + math.sin(a) * len / 2), 1.6 + math.cos(a) * len / 2, 0.3) * CFrame.Angles(0, 0, -s * a))
+		end
+	end
+	for i = 1, 3 do
+		neon(m, Vector3.new(0.4, 0.4, 3.4), RAINBOW[i + 3], at * CFrame.new((i - 2) * 0.6, -0.4 - math.abs(i - 2) * 0.3, 3.3) * CFrame.Angles(0.3, (i - 2) * 0.35, 0))
+	end
+	local l = Instance.new("PointLight")
+	l.Color = Color3.fromRGB(255, 230, 160)
+	l.Range = 14
+	l.Brightness = 1.5
+	l.Parent = head
+	return body, head
+end
+
+Models.SHAPES = SHAPES
+
+-- a pet; its shape decides the silhouette (Models.SHAPES)
 function Models.pet(def: Config.PetDef, rarity: Config.Rarity, at: CFrame): Model
 	local m = Instance.new("Model")
 	m.Name = def.name
-	local body = ball(m, Vector3.new(3, 2.6, 3.2), def.body, at)
+	local build: Builder = SHAPES[def.shape] or standard
+	local body, head = build(m, def, at)
 	body.Name = "Body"
-	local head = ball(m, Vector3.new(2.2, 2.2, 2.2), def.body, at * CFrame.new(0, 1.6, -1.3))
-	for _, s in { -1, 1 } do
-		ball(m, Vector3.new(0.55, 0.55, 0.3), Color3.new(1, 1, 1), at * CFrame.new(s * 0.45, 1.85, -2.3))
-		ball(m, Vector3.new(0.3, 0.3, 0.2), Color3.fromRGB(30, 30, 40), at * CFrame.new(s * 0.45, 1.85, -2.45))
-	end
-	local shape = def.shape
-	if shape == "bird" then
-		Models.part({ size = Vector3.new(0.5, 0.4, 0.8), color = def.accent, cf = at * CFrame.new(0, 1.45, -2.55) }, m)
-		for _, s in { -1, 1 } do ball(m, Vector3.new(0.6, 1.6, 2), def.accent, at * CFrame.new(s * 1.5, 0.2, 0) * CFrame.Angles(0, 0, s * 0.3)) end
-	elseif shape == "bunny" or shape == "fox" or shape == "deer" then
-		for _, s in { -1, 1 } do
-			local h = shape == "bunny" and 2 or 1
-			Models.part({ size = Vector3.new(0.45, h, 0.25), color = shape == "bunny" and def.accent or def.body, cf = at * CFrame.new(s * 0.55, 2.7 + h / 2 - 0.4, -1.2) * CFrame.Angles(0, 0, -s * 0.2) }, m)
-		end
-		if shape == "deer" then
-			for _, s in { -1, 1 } do Models.part({ size = Vector3.new(0.25, 1.6, 0.25), color = def.accent, cf = at * CFrame.new(s * 0.7, 3.4, -1.1) * CFrame.Angles(0, 0, -s * 0.5) }, m) end
-		end
-		if shape == "fox" then ball(m, Vector3.new(1.4, 1.4, 2.6), def.body, at * CFrame.new(0, 0.6, 2)) end
-	elseif shape == "frog" then
-		for _, s in { -1, 1 } do ball(m, Vector3.new(0.9, 0.9, 0.9), def.body, at * CFrame.new(s * 0.6, 2.6, -1.5)) end
-	elseif shape == "mole" then
-		ball(m, Vector3.new(0.7, 0.6, 0.7), def.accent, at * CFrame.new(0, 1.3, -2.4))
-	elseif shape == "hedgehog" then
-		for i = 1, 10 do
-			local a = i * 0.63
-			Models.part({ size = Vector3.new(0.3, 1.1, 0.3), color = def.body:Lerp(Color3.new(0, 0, 0), 0.25), cf = at * CFrame.new(math.cos(a) * 1.1, 1.2, math.sin(a) * 1.1 + 0.3) * CFrame.Angles(math.sin(a) * 0.6, 0, -math.cos(a) * 0.6) }, m)
-		end
-	elseif shape == "armadillo" then
-		for i = -1, 1 do Models.part({ size = Vector3.new(3.2, 0.3, 0.9), color = def.accent, cf = at * CFrame.new(0, 1.25, i * 1) }, m) end
-	elseif shape == "dragon" then
-		for _, s in { -1, 1 } do
-			Models.part({ size = Vector3.new(2.4, 0.2, 1.6), color = def.accent, cf = at * CFrame.new(s * 2, 1.2, 0.2) * CFrame.Angles(0, 0, s * 0.5) }, m)
-			Models.part({ size = Vector3.new(0.3, 0.9, 0.3), color = def.accent, cf = at * CFrame.new(s * 0.5, 2.9, -1.1) }, m)
-		end
-	end
 	if rarity.id == "legendary" or rarity.id == "epic" then
 		local sp = Instance.new("Sparkles")
 		sp.SparkleColor = rarity.color
@@ -125,7 +276,7 @@ function Models.pet(def: Config.PetDef, rarity: Config.Rarity, at: CFrame): Mode
 		l.Parent = body
 	end
 	m.PrimaryPart = body
-	head.Name = "Head"
+	if head ~= body then head.Name = "Head" end
 	return m
 end
 
