@@ -1,6 +1,8 @@
 --!strict
 -- Echo, the blind crystal dragon (a puzzle of patience and space). It cannot see, it only hears.
---   It hovers by its egg. Come near the egg and it hears you: a warning (ears up, ❓), then a gentle push out.
+--   It hovers by its egg. Come near the egg and it hears you: it turns to you, its ears go up, the full bells light up
+--   and you read "Echo hears you! Ring a bell" (2 s). Then a gentle push, sideways only, to the chamber's edge, and
+--   3 s without a new push.
 --   Touch one of the three bells in the chamber's corners: it rings, Echo flies there and sniffs for a while, then
 --   the bell slowly fills up again. Only while Echo is away at a bell (flying there or sniffing) can the egg be taken.
 --   If its egg is gone when it finishes sniffing: ❓ ❗, then it flies after the thief through the air (ladders do not
@@ -22,10 +24,12 @@ local NestShape = require(Shared.NestShape)
 local NestKit = require(script.Parent.NestKit)
 
 type Nest = NestKit.Nest
-type Bell = { part: BasePart, fill: BasePart, home: CFrame, cell: Vector3, rungAt: number?, rings: number, note: TextLabel }
+type Bell = { part: BasePart, fill: BasePart, glow: Highlight, home: CFrame, cell: Vector3, rungAt: number?, rings: number, note: TextLabel }
 type EchoState = {
 	nest: Nest, state: string, model: Model, body: BasePart, ears: { Part }, earSize: Vector3, bubble: TextLabel,
 	rest: CFrame, homeCell: Vector3, walker: Walker.Walker, bells: { Bell }, pending: Bell?, restUntil: number,
+	hint: boolean, -- it is warning someone: the full bells light up ("ring me!")
+	pushedAt: { [Player]: number }, toldAt: { [Player]: number }, -- its last push, and its last "Echo hears you!"
 }
 
 local Echo = {}
@@ -34,6 +38,9 @@ local B = Config.BLOCK
 local HOVER = B / 2 -- it hovers in the middle of a cell
 local RETURN_MAX = 10 -- seconds flying home before it just appears there
 local GREEN = Color3.fromRGB(140, 255, 150)
+local WARN_COLOR = Color3.fromRGB(255, 200, 120)
+local HEARS_YOU = "Echo hears you! Ring a bell 🔔"
+local TELL_GAP = 4 -- seconds: "Echo hears you!" at most this often for one player (stepping in and out)
 local echoes: { [Nest]: EchoState } = {}
 
 local function set(e: EchoState, s: string)
@@ -118,13 +125,22 @@ local function ring(e: EchoState, bell: Bell)
 	e.pending = bell
 end
 
--- the glowing fill rises while a bell refills; full = bright again
-local function showFill(bell: Bell)
+-- the glowing fill rises while a bell refills; full = bright again. hint: Echo is warning someone, so every full bell
+-- lights up clearly (steady, no blinking): "ring me!"
+local function showFill(bell: Bell, hint: boolean)
 	local f = EchoRules.fill(Config.ECHO, bell.rungAt, os.clock())
-	local s = 0.15 + 1.05 * f
+	local lit = hint and f >= 1
+	local s = if lit then 1.5 else 0.15 + 1.05 * f
 	bell.fill.Size = Vector3.new(s, s, s)
 	bell.fill.Transparency = if f >= 1 then 0 else 0.35
-	bell.part.Color = if f >= 1 then Color3.fromRGB(160, 230, 255) else Color3.fromRGB(150, 150, 165)
+	bell.part.Color = if lit then Color3.fromRGB(255, 230, 140) elseif f >= 1 then Color3.fromRGB(160, 230, 255) else Color3.fromRGB(150, 150, 165)
+	bell.glow.Enabled = lit
+end
+
+local function showHint(e: EchoState, on: boolean)
+	if e.hint == on then return end
+	e.hint = on
+	for _, b in e.bells do showFill(b, on) end
 end
 
 -- the cell over a bell, where it hovers and sniffs
@@ -145,7 +161,9 @@ local function sniff(e: EchoState, bell: Bell): Player?
 	for _, p in K.playersInside(n) do
 		local root = K.rootOf(p)
 		if root and flat(root.Position - at) < cfg.boop and not K.theftOf(p) then
-			K.push(p, at, "Boop! 👃 Echo found you!", "echo_boop")
+			K.toast(p, "Boop! 👃 Echo found you!", WARN_COLOR)
+			K.nudge(p, at, n, cfg.push, "echo_boop", cfg.boopPush)
+			e.pushedAt[p] = os.clock()
 		end
 	end
 	local untilT = os.clock() + cfg.sniff
@@ -258,7 +276,7 @@ local function chase(e: EchoState, target: Player): string
 	ears(e, false)
 	bubble(e, "")
 	if why == "caught" then
-		K.bonk(target, w.pos + Vector3.new(0, HOVER, 0), n, CAUGHT_MSG, "echo_caught")
+		K.bonk(target, w.pos + Vector3.new(0, HOVER, 0), n, CAUGHT_MSG, "echo_caught", cfg.catchPush)
 	elseif why == "above" then
 		K.toast(target, "You escaped! Echo never leaves the crystals 💎🎉", GREEN)
 	elseif why == "time" or why == "far" then
@@ -286,39 +304,59 @@ local function goHome(e: EchoState, why: string)
 end
 
 -- ---------------- at home ----------------
--- someone near the egg while Echo is home: a warning, then a push out
+-- someone near the egg while Echo is home: it turns to them, ears up, the full bells light up and they read
+-- "Echo hears you! Ring a bell" (the one message); after Config.ECHO.warnTime a gentle push to the chamber's edge
+-- (no message of its own, just the boop), then pushRest seconds without a new push
 local function listen(e: EchoState, near: { [Player]: number }, dt: number)
 	local cfg = Config.ECHO
 	local n = e.nest
-	local inside: { [Player]: boolean } = {}
+	local now = os.clock()
+	local at: { [Player]: Vector3 } = {}
 	for _, p in K.playersInside(n) do
 		local root = K.rootOf(p)
 		if root and EchoRules.nearEgg(cfg, flat(root.Position - n.center)) then
-			inside[p] = true
-			near[p] = (near[p] or 0) + dt
-		end
-	end
-	local warned = false
-	for p, t in near do
-		if not inside[p] then
-			near[p] = nil
-		else
-			local r = EchoRules.warn(cfg, t)
-			if r == "push" then
-				K.push(p, n.center, "Echo pushed you out! Ring a bell first 🔔", "echo_boop")
-				near[p] = nil
-			elseif r == "warn" then
-				warned = true
+			if EchoRules.resting(cfg, now - (e.pushedAt[p] or -math.huge)) then
+				near[p] = nil -- just pushed: a moment to step away
+			else
+				at[p] = root.Position
+				near[p] = (near[p] or 0) + dt
 			end
 		end
 	end
-	local napping = os.clock() < e.restUntil
-	if warned then
+	local face: Vector3? = nil
+	local longest = 0
+	for p, t in near do
+		local pos = at[p]
+		if not pos then
+			near[p] = nil
+		else
+			local r = EchoRules.warn(cfg, t, now - (e.pushedAt[p] or -math.huge))
+			if r == "push" then
+				K.nudge(p, e.body.Position, n, cfg.push, "echo_boop")
+				e.pushedAt[p] = now
+				near[p] = nil
+			elseif r == "warn" then
+				if now - (e.toldAt[p] or -math.huge) >= TELL_GAP then
+					e.toldAt[p] = now
+					K.toast(p, HEARS_YOU, WARN_COLOR)
+				end
+				if t > longest then face, longest = pos, t end
+			end
+		end
+	end
+	local napping = now < e.restUntil
+	if face then
 		set(e, "warn")
-		say(e, "👂 Shh! Echo hears you!", Color3.fromRGB(255, 200, 120))
+		Walker.face(e.walker, face) -- it turns to the one it hears
+		say(e, "👂 " .. HEARS_YOU, WARN_COLOR)
 		bubble(e, "❓")
 		ears(e, true)
-	elseif napping then
+		showHint(e, true)
+		return
+	end
+	if e.state == "warn" then Walker.snap(e.walker, e.rest) end -- back to facing its egg
+	showHint(e, false)
+	if napping then
 		set(e, "nap")
 		say(e, "💤 Echo is resting...")
 		bubble(e, "")
@@ -342,6 +380,7 @@ local function runEcho(e: EchoState)
 			listen(e, near, task.wait(0.1))
 		end
 		table.clear(near)
+		showHint(e, false)
 		n.busy = true
 		local touched = answerBells(e)
 		if n.abort then
@@ -350,7 +389,7 @@ local function runEcho(e: EchoState)
 		end
 		if touched then
 			-- a thief came too close while it sniffed: the egg goes back, then a short rest
-			K.bonk(touched, e.walker.pos, n, CAUGHT_MSG, "echo_caught")
+			K.bonk(touched, e.walker.pos, n, CAUGHT_MSG, "echo_caught", cfg.catchPush)
 			local t = K.thefts[touched]
 			if t then t.chased = true end
 			goHome(e, "caught")
@@ -405,14 +444,23 @@ function Echo.build(n: Nest, kit: NestKit.Kit, at: CFrame)
 		nest = n, state = "", model = model, body = body, ears = earParts, earSize = earParts[1].Size,
 		bubble = bubbleGui:FindFirstChild("Text") :: TextLabel, rest = rest,
 		homeCell = Vector3.new(d.ix + 1, d.iy, d.iz + 1), walker = Walker.new(model, HOVER, K.isAir, true),
-		bells = {}, pending = nil, restUntil = 0,
+		bells = {}, pending = nil, restUntil = 0, hint = false, pushedAt = {}, toldAt = {},
 	}
 	for _, cell in NestShape.bells(d) do
 		local home = cellAt(cell.X - d.ix, cell.Z - d.iz)
 		local part, fill = Models.bell(n.folder, home)
+		local glow = Instance.new("Highlight") -- lights up while Echo warns someone (showFill)
+		glow.Adornee = part
+		glow.FillColor = Color3.fromRGB(255, 230, 140)
+		glow.FillTransparency = 0.5
+		glow.OutlineColor = Color3.new(1, 1, 1)
+		glow.OutlineTransparency = 0
+		glow.DepthMode = Enum.HighlightDepthMode.Occluded
+		glow.Enabled = false
+		glow.Parent = part
 		local noteGui = Models.label(part, "", Color3.fromRGB(255, 240, 160), 2.2, 30)
 		noteGui.MaxDistance = 50
-		local bell: Bell = { part = part, fill = fill, home = home, cell = cell, rungAt = nil, rings = 0, note = noteGui:FindFirstChild("Text") :: TextLabel }
+		local bell: Bell = { part = part, fill = fill, glow = glow, home = home, cell = cell, rungAt = nil, rings = 0, note = noteGui:FindFirstChild("Text") :: TextLabel }
 		table.insert(e.bells, bell)
 		part.Touched:Connect(function(hit: BasePart)
 			local player = Players:GetPlayerFromCharacter(hit.Parent)
@@ -420,6 +468,10 @@ function Echo.build(n: Nest, kit: NestKit.Kit, at: CFrame)
 		end)
 	end
 	echoes[n] = e
+	Players.PlayerRemoving:Connect(function(p)
+		e.pushedAt[p] = nil
+		e.toldAt[p] = nil
+	end)
 	set(e, "rest")
 	-- bells refill (and a field reset fills them at once)
 	task.spawn(function()
@@ -429,7 +481,7 @@ function Echo.build(n: Nest, kit: NestKit.Kit, at: CFrame)
 				for _, b in e.bells do b.rungAt = nil end
 				e.pending = nil
 			end
-			for _, b in e.bells do showFill(b) end
+			for _, b in e.bells do showFill(b, e.hint) end
 		end
 	end)
 	task.spawn(runEcho, e)

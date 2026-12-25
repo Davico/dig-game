@@ -25,10 +25,13 @@ export type Kit = {
 	feetOf: (Player) -> Vector3?, -- nil: no character, or dead
 	cellOf: (Vector3) -> Vector3, -- the cell just above a point on the floor
 	playersInside: (Nest) -> { Player },
-	-- knock a player away from a point. msg: a toast (nil: none); cue: the sound they hear
-	push: (Player, Vector3, string?, string) -> boolean,
+	-- knock a player away from a point. msg: a toast (nil: none); cue: the sound they hear;
+	-- power: studs/s (nil: Config.BADGER.push)
+	push: (Player, Vector3, string?, string, number?) -> boolean,
+	-- a gentle push: sideways only, away from a point, to the chamber's edge (or maxDist studs). speed: studs/s
+	nudge: (player: Player, from: Vector3, n: Nest, speed: number, cue: string, maxDist: number?) -> boolean,
 	-- pushed, and a carried egg goes back to its nest. msg: the one message they see (nil: "You dropped the egg!")
-	bonk: (Player, Vector3, Nest, string?, string) -> (),
+	bonk: (Player, Vector3, Nest, string?, string, number?) -> (),
 	theftOf: (Player) -> Theft?, -- the theft this player carries right now
 	toast: (Player, string, Color3?) -> (),
 	firstEgg: (Player) -> boolean, -- has not hatched any egg yet

@@ -14,6 +14,7 @@ local Dig = require(script.Parent.Dig)
 local Goals = require(script.Parent.Goals)
 local Guard = script.Parent.Parent.Guard
 local NestKit = require(Guard.NestKit)
+local EchoRules = require(Guard.EchoRules)
 
 local GUARDS: { [string]: NestKit.Guard } = {
 	badger = require(Guard.Badger) :: NestKit.Guard,
@@ -59,21 +60,53 @@ local function playersInside(n: Nest): { Player }
 end
 
 -- knock a player away from a point. msg: a toast (nil: none); cue: the sound they hear
--- ("caught" by a guard, "wrong" order at a mole gate)
-local function push(player: Player, from: Vector3, msg: string?, cue: string): boolean
+-- ("caught" by a guard, "wrong" order at a mole gate); power: studs/s sideways (default Config.BADGER.push),
+-- the hop up grows with it
+local LIFT = 45 -- studs/s up at Config.BADGER.push
+local function push(player: Player, from: Vector3, msg: string?, cue: string, power: number?): boolean
 	local root = rootOf(player)
 	if not root then return false end
 	local away = (root.Position - from) * Vector3.new(1, 0, 1)
 	away = if away.Magnitude > 0.1 then away.Unit else Vector3.new(1, 0, 0)
-	root.AssemblyLinearVelocity = away * Config.BADGER.push + Vector3.new(0, 45, 0)
+	local strength = power or Config.BADGER.push
+	root.AssemblyLinearVelocity = away * strength + Vector3.new(0, LIFT * strength / Config.BADGER.push, 0)
 	if msg then Goals.toast(player, msg, Color3.fromRGB(255, 120, 100)) end
 	Net.get("Fx"):FireClient(player, cue)
 	return true
 end
 
+-- a gentle push: the player slides sideways (never up), away from a point, to the chamber's edge and not past it
+-- (maxDist: a shorter slide). speed: studs/s. A short LinearVelocity does it, then goes away.
+local NUDGE_FORCE = 100000
+local function nudge(player: Player, from: Vector3, n: Nest, speed: number, cue: string, maxDist: number?): boolean
+	local root = rootOf(player)
+	if not root then return false end
+	local s = NestShape.of(n.def.kind)
+	local dir, dist = EchoRules.pushPath(from, root.Position, n.center, B * (s.half + 0.5), maxDist)
+	if dist > 0.2 and speed > 0 then
+		local old = root:FindFirstChild("Nudge")
+		if old then old:Destroy() end
+		local att = Instance.new("Attachment")
+		att.Name = "Nudge"
+		att.Parent = root
+		local lv = Instance.new("LinearVelocity")
+		lv.Attachment0 = att
+		lv.RelativeTo = Enum.ActuatorRelativeTo.World
+		lv.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane -- sideways only: falling still works
+		lv.PrimaryTangentAxis = Vector3.new(1, 0, 0)
+		lv.SecondaryTangentAxis = Vector3.new(0, 0, 1)
+		lv.PlaneVelocity = Vector2.new(dir.X * speed, dir.Z * speed)
+		lv.MaxForce = NUDGE_FORCE
+		lv.Parent = att
+		task.delay(dist / speed, function() att:Destroy() end)
+	end
+	Net.get("Fx"):FireClient(player, cue)
+	return true
+end
+
 -- pushed, and a carried egg goes back to its nest. One message: msg, or Eggs' "You dropped the egg!"
-local function bonk(player: Player, from: Vector3, n: Nest, msg: string?, cue: string)
-	if push(player, from, nil, cue) and not caughtHandler(player, n, msg) and msg then
+local function bonk(player: Player, from: Vector3, n: Nest, msg: string?, cue: string, power: number?)
+	if push(player, from, nil, cue, power) and not caughtHandler(player, n, msg) and msg then
 		Goals.toast(player, msg, Color3.fromRGB(255, 120, 100))
 	end
 end
@@ -109,6 +142,7 @@ local kit: NestKit.Kit = {
 	cellOf = cellOf,
 	playersInside = playersInside,
 	push = push,
+	nudge = nudge,
 	bonk = bonk,
 	theftOf = theftOf,
 	toast = Goals.toast,

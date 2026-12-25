@@ -20,7 +20,7 @@ Kopaj dole, pronađi skriveno gnezdo, reši zagonetku čuvara, iznesi jaje, izle
 - `src/server/Guard/` — čuvari gnezda, svaki u svom fajlu (`build`, opciono `canTake`):
   - Badger (jazavac = „zamrzni se“, a nosioca jajeta juri kroz tunele dok ga ne dodirne ili odustane);
   - MoleGate (krtica = ponovi redosled svetala);
-  - Echo (slepi kristalni zmaj: zvono ga odvuče, jaje se uzima samo dok je kod zvona, leti za lopovom, nikad iznad kristalnog sloja; pravila u EchoRules).
+  - Echo (slepi kristalni zmaj: zvono ga odvuče, jaje se uzima samo dok je kod zvona, leti za lopovom, nikad iznad kristalnog sloja; ko priđe jajetu: okret, uši, zvona svetle, 2 s „Echo hears you!“, pa blago guranje samo vodoravno do ivice komore (`kit.nudge`) i 3 s mira; pravila u EchoRules).
   - Kretanje: CellPath (BFS po ćelijama: hoda, pada, penje se 1 blok, nikad uz lestve; `fly` kroz vazduh u 6 pravaca), Walker (pomera samo usidreni PrimaryPart modela; hoda ili leti), ChaseRules (brzina, dodir, odustajanje, odmor posle jurnjave). Klijent glatko prati čuvare u `GuardView` (tag „Guard“, atribut „Hover“ = lebdi).
 - `src/server/Services/Dev.luau` — dev komande u chatu: `/resetme` (početak), `/coins 10000`, `/shovel 3`, `/crystal` (u Echo komoru), `/pets crystal` (svih 5 ljubimaca), `/soundtest` (pušta sve zvuke redom: ime, ID, učitan ili ne; na kraju lista neučitanih). Rade u Studiju i za vlasnika igre (`game.CreatorId`).
 - `tests/` — testovi čiste logike u Luau CLI-ju, bez Roblox-a (`*.spec.luau` + `lib.luau`; prva linija spec-a `-- source: <modul>`, dodatni moduli `-- with: <modul>` + `loadWith`). `balance.spec` je model vremena (prvo jaje, lopate, prvo Cave/Crystal jaje) na pravom Config-u: ispisuje tabelu i pada kad promena balansa pomeri korak > 20 % od cilja.

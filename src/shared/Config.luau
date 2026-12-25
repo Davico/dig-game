@@ -151,6 +151,10 @@ Config.BADGER = {
 }
 -- Echo, the blind crystal dragon: it only hears. It hovers by its egg; three bells stand in the chamber's corners.
 --   warnRadius: studs from the egg where it hears you (while it is home); warnTime: seconds of warning before it pushes
+--     (it turns to you, its ears go up, the full bells light up and you read "Echo hears you! Ring a bell")
+--   push: studs/s of its gentle push (sideways only, it stops at the chamber's edge; not the badger's push);
+--     pushRest: seconds after a push before it may warn or push that player again; boopPush: studs of the "Boop!"
+--     at a bell; catchPush: the knock when it catches a thief (the badger uses BADGER.push)
 --   flySpeed: flying to a bell and back home; sniff: seconds it sniffs at a bell; boop: studs around that bell where
 --     it finds (and gently pushes) someone; refill: seconds until a rung bell can ring again
 --   alert: seconds of ❓/❗ before it chases the thief; minLayer: it never flies above this row (the crystal top)
@@ -159,7 +163,8 @@ Config.BADGER = {
 --     catchBelow (it flies, so it touches you on a ladder too); restAfterEscape/restAfterCatch: it rests (bells do
 --     nothing) after a chase; sleepMin/sleepMax are unused (it never naps on its own)
 Config.ECHO = {
-	warnRadius = 6, warnTime = 1.2, flySpeed = 8, sniff = 4, boop = 5, refill = 10, alert = 1.5, minLayer = 20,
+	warnRadius = 6, warnTime = 2, push = 20, pushRest = 3, boopPush = 4, catchPush = 35,
+	flySpeed = 8, sniff = 4, boop = 5, refill = 10, alert = 1.5, minLayer = 20,
 	speedStart = 7, speedGain = 1, speedMax = 13.5, firstEggSpeed = 13.5,
 	chaseTime = 20, leash = 16, giveUpAbove = 1, aboveHold = 0.3,
 	catchRange = 3.5, catchHeight = 4, catchBelow = 4,
