@@ -1,7 +1,7 @@
 --!strict
 -- Every sound effect, by its name in Config.SOUNDS. An unknown name or an empty id is silent, never an error.
 -- Each name has a few reusable voices (2D for our own actions, 3D at a place for the world; fewer on phones);
--- all of them go through one SoundGroup, so the sound button can mute everything at once.
+-- all of them go through one SoundGroup at Config.SFX_VOLUME, so the sound button can mute everything at once.
 -- World sounds farther than Config.FX.soundRadius from the camera are not played at all.
 local ContentProvider = game:GetService("ContentProvider")
 local SoundService = game:GetService("SoundService")
@@ -18,7 +18,7 @@ local phone = false
 
 local group = Instance.new("SoundGroup")
 group.Name = "Sfx"
-group.Volume = 1
+group.Volume = Config.SFX_VOLUME
 group.Parent = SoundService
 
 type Voices = { list: { Sound }, next: number }
@@ -94,7 +94,7 @@ function Sfx.loop(name: string, parent: Instance): () -> ()
 end
 
 function Sfx.setMuted(muted: boolean)
-	group.Volume = if muted then 0 else 1
+	group.Volume = if muted then 0 else Config.SFX_VOLUME
 end
 
 function Sfx.isMuted(): boolean

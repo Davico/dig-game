@@ -1,5 +1,5 @@
 -- source: src/shared/Config.luau
--- Config.SOUNDS is complete and kind: quiet repeating sounds, the badger's wake call ends before its eyes open.
+-- Config.SOUNDS is complete and kind: loud enough on phones, repeating sounds quieter, the badger's wake call ends before its eyes open.
 local C = load(configEnv())
 
 local NAMES = {
@@ -13,7 +13,7 @@ case("every sound the game plays is listed, with a sane volume and pitch", funct
 		local s = C.SOUNDS[n]
 		if not s then error(`missing {n}`) end
 		if type(s.id) ~= "string" then error(`{n}: id must be a string ("" = silent)`) end
-		if s.volume <= 0 or s.volume > 1 then error(`{n}: volume {s.volume}`) end
+		if s.volume <= 0 or s.volume > 10 then error(`{n}: volume {s.volume}`) end
 		local p = s.pitch or 1
 		if p < 0.5 or p > 2 then error(`{n}: pitch {p}`) end
 	end
@@ -24,9 +24,17 @@ case("one mole sound, four notes: no per-color sounds", function()
 	end
 	eq(table.concat(C.MOLE.notes, ","), "1,1.26,1.5,2", "notes")
 end)
-case("digging and coins stay quiet (they repeat all the time)", function()
+case("one shared volume on top, never past the Roblox limit of 10", function()
+	if C.SFX_VOLUME <= 0 then error(`SFX_VOLUME {C.SFX_VOLUME}`) end
+	for n, s in C.SOUNDS do
+		if s.volume * C.SFX_VOLUME > 10 then error(`{n}: {s.volume} x {C.SFX_VOLUME} is past 10`) end
+	end
+end)
+case("digging and coins stay quieter than a breaking block (they repeat all the time)", function()
 	for _, n in { "dig_grass", "dig_dirt", "dig_clay", "coin" } do
-		if C.SOUNDS[n].volume > 0.3 then error(`{n} too loud: {C.SOUNDS[n].volume}`) end
+		local v = C.SOUNDS[n].volume
+		if v > 0.9 then error(`{n} too loud: {v}`) end
+		if v >= C.SOUNDS.block_break.volume then error(`{n} ({v}) not below block_break`) end
 	end
 end)
 case("the badger's wake call plays faster and fits in the warning before its eyes open", function()
