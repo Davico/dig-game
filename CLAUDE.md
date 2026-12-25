@@ -32,6 +32,16 @@ Nula grešaka i `ALL TESTS PASSED`. Igru proveri u Studiju (Play).
 - `globalTypes.d.luau` (Roblox tipovi) nije u repou (`.gitignore`); prva linija ga skine ako fali. Bez njega luau-lsp prijavi ~2000 lažnih grešaka („Unknown global 'task'“) a ipak izađe sa kodom 0 — uvek pogledaj izlaz, ne samo exit kod.
 
 ## Pravila dizajna
+Pet pravila, ovim redom važnosti (kad se sukobe, važi ono ranije):
+1. Jasno: dete uvek zna šta radi i zašto je uspelo ili nije.
+2. Pregledno: jedna poruka i jedan cilj odjednom.
+3. Ritam: mirno kopanje → napeta krađa → olakšanje → radost. Posle svake jurnjave sledi predah.
+4. Iznenađenje: na svakih 1–2 min igranja nešto neočekivano i lepo. Dobija se samo igranjem, nikad plaćanjem.
+5. Uzbudljivo, ne strašno: bez naglih plašenja, čuvari su smešni.
+
+U svakom planu napiši kako nova stvar ispunjava ovih 5 pravila.
+
+Uz to:
 - Deci uvek mora biti jasno ŠTA da rade (traka cilja + svetleći stub iznad gnezda). KAKO da prođu čuvara otkrivaju sami.
 - Svako gnezdo je mala zagonetka (strpljenje, pamćenje, prostor) — ne refleksi ni grind.
 - Fer prema deci: nema smrti ni trajnog gubitka (uhvaćen = jaje se vraća u gnezdo), nema plaćene sreće, nema reklama, nema pritiska da plate. Prodaje se samo udobnost i kozmetika.
