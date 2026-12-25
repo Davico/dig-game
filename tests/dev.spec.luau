@@ -1,10 +1,12 @@
 -- source: src/server/Services/Dev.luau
--- /resetme: who may use it, and that a reset refreshes everything around the save.
+-- with: src/shared/Config.luau
+-- Dev commands: who may use them, that a reset refreshes everything around the save, and /coins /shovel /crystal /pets.
 local calls: { string } = {}
 local function rec(name) return function() table.insert(calls, name) end end
+local save = { coins = 0, shovel = 1, pets = {}, hatched = 0 }
 local modules = {
-	Data = { get = function() return {} end, reset = rec("Data.reset") },
-	Goals = { send = rec("Goals.send"), toast = rec("Goals.toast") },
+	Data = { get = function() return save end, reset = rec("Data.reset"), addCoins = function(_, n) save.coins += n end, refreshPets = rec("Data.refreshPets") },
+	Goals = { send = rec("Goals.send"), toast = rec("Goals.toast"), settle = rec("Goals.settle") },
 	Eggs = { reset = rec("Eggs.reset") },
 	Pets = { refresh = rec("Pets.refresh") },
 	Plots = { sendHome = rec("Plots.sendHome") },
@@ -12,18 +14,22 @@ local modules = {
 }
 local studio = false
 local Enum = { CreatorType = { User = "User", Group = "Group" } }
+local Config = loadWith("src/shared/Config.luau", configEnv())
+local Grid = { toWorld = function(x, y, z) return v3(x, y, z) end }
 local game = {
 	CreatorId = 1001,
 	CreatorType = Enum.CreatorType.User,
 	GetService = function(_, name)
 		if name == "RunService" then return { IsStudio = function() return studio end } end
+		if name == "ReplicatedStorage" then return { Shared = { Config = { __m = Config }, Grid = { __m = Grid } } } end
 		return {}
 	end,
 }
 local parent = {}
 for name, m in modules do parent[name] = { __m = m } end
 local Color3 = { fromRGB = function(r, g, b) return { r, g, b } end }
-local Dev = load({ game = game, Enum = Enum, Color3 = Color3, script = { Parent = parent }, require = function(x) return x.__m end })
+local CFrame = { new = function(p) return { Position = p } end }
+local Dev = load({ game = game, Enum = Enum, Color3 = Color3, CFrame = CFrame, Vector3 = Vector3, script = { Parent = parent }, require = function(x) return x.__m end })
 
 local owner = { UserId = 1001 }
 local other = { UserId = 2002 }
@@ -55,5 +61,52 @@ case("reset does nothing before the save is loaded", function()
 	Dev.resetPlayer(owner)
 	modules.Data.get = get
 	eq(#calls, 0, "calls")
+end)
+case("parse: the command and its word", function()
+	local c, a = Dev.parse("/coins 10000"); eq(c, "/coins", "cmd"); eq(a, "10000", "arg")
+	c, a = Dev.parse("  /Crystal  "); eq(c, "/crystal", "lower case"); eq(a, nil, "no arg")
+	c = Dev.parse("hello"); eq(c, "", "not a command")
+end)
+case("a player who is not the owner can't use them (live server)", function()
+	studio = false
+	save.coins = 0
+	eq(Dev.handle(other, "/coins 500"), false, "refused"); eq(save.coins, 0, "no coins")
+end)
+case("/coins and /shovel", function()
+	studio = true
+	save.coins = 0
+	eq(Dev.handle(other, "/coins 10000"), true, "coins"); eq(save.coins, 10000, "added")
+	eq(Dev.handle(other, "/coins nope"), true, "bad number: a hint"); eq(save.coins, 10000, "unchanged")
+	table.clear(calls)
+	Dev.handle(other, "/shovel 3")
+	eq(save.shovel, 3, "iron"); eq(table.concat(calls, " > "), "Shop.refresh > Goals.settle > Goals.toast", "refresh")
+	Dev.handle(other, "/shovel 9"); eq(save.shovel, 3, "no such shovel")
+	studio = false
+end)
+case("/pets crystal: all five crystal pets", function()
+	studio = true
+	table.clear(save.pets); save.hatched = 0
+	Dev.handle(other, "/pets crystal")
+	eq(#save.pets, 5, "pets"); eq(save.hatched, 5, "hatched")
+	local rarities = {}
+	for _, p in save.pets do rarities[p.rarity] = true end
+	for _, r in Config.RARITIES do eq(rarities[r.id], true, r.id) end
+	studio = false
+end)
+case("/crystal: into an Echo chamber's top row, over the corner without a bell", function()
+	for k = 1, 3 do
+		local c = Dev.crystalCell(k)
+		if not c then error(`no Echo chamber {k}`) end
+	end
+	eq(Dev.crystalCell(4), nil, "only three")
+	local first
+	for _, d in Config.NESTS do if d.kind == "echo" then first = d break end end
+	eq(Dev.crystalCell(1), v3(first.ix + 2, first.iy - 2, first.iz + 2), "the bed corner, top row")
+	studio = true
+	local root = { CFrame = nil }
+	local player = { UserId = 5, Character = { FindFirstChild = function() return root end } }
+	Dev.handle(player, "/crystal")
+	eq(root.CFrame.Position, v3(first.ix + 2, first.iy - 2, first.iz + 2), "teleported")
+	studio = false
 end)
 finish()
