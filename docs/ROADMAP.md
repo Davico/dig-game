@@ -6,7 +6,7 @@ Kratko: šta je urađeno, šta sledi i kad je koja faza gotova. Sve brojke za ba
 - Polje 24×24×21: trava, zemlja, glina, bedrock. Lestve, reset polja na 15 min.
 - Dva čuvara: **jazavac** (strpljenje: „zamrzni se“) i **krtica** (pamćenje: ponovi redosled svetala).
 - 2 jajeta × 5 ljubimaca (po jedan za svaku retkost), 3 inkubatora, prihod/s.
-- 4 lopate, traka cilja sa 6 koraka, snimanje (ProfileStore).
+- 4 lopate, traka cilja sa 6 koraka (posle M3: 8), snimanje (ProfileStore).
 
 ## M2 — Prvih 5 minuta
 - HUD bez preklapanja na telefonu + naša lista igrača.
@@ -20,11 +20,15 @@ Kratko: šta je urađeno, šta sledi i kad je koja faza gotova. Sve brojke za ba
 **Gotovo kad:** 5 dece na telefonu i tabletu stigne do koraka 6 bez objašnjavanja.
 
 ## M3 — Dubina i kolekcija
-- **Kristalni sloj** ispod gline. Bedrock se spušta, Crystal Shovel dobija smisao.
-- **2 nova čuvara:**
+- ✅ **Kristalni sloj** ispod gline (iy 20–29, traži Iron Shovel), bedrock na iy 30. Svetleći kristali i tamnija, čarobna atmosfera (budžet svetala na telefonu).
+- ✅ **Echo** (sesija 4A): slepi kristalni zmaj, 3 gnezda. Zvono ga odvuče, jaje se uzima dok njuši, beži se izlaskom iz kristalnog sloja.
+- ✅ **Crystal Egg** + 5 ljubimaca (Glow Snail, Crystal Bat, Gem Crab, Star Axolotl, Prism Phoenix).
+- ✅ Ciljevi 7–8 (Iron Shovel → Crystal Egg), lestve po 3 na tap, dev komande za testiranje.
+- ✅ Balans: model vremena u `tests/balance.spec.luau` (tipično: prvo jaje 3, Stone 5, Cave 10, Iron 18, Crystal jaje 26 min).
+- **Još 1 čuvar:**
   - jednog smišlja **Viktor**;
-  - drugi je zagonetka *prostora*. Kandidati: ogledala koja usmeravaju zrak do kaveza, ili „Sokoban-lite“ guranje kristala. Izbor pada na dizajn-pregledu.
-- **Nova jaja:** Crystal Egg + 5 ljubimaca.
+  - zagonetka *prostora* (ogledala ili „Sokoban-lite“) ostaje kandidat.
+- **Povratak sa dubine:** model kaže ~20–31 s (< 60 s), lift nije potreban. Izmeriti u Studiju; ako je > 60 s, lift u 4B.
 - **Index:** knjiga svih ljubimaca × retkosti. Puna stranica donosi nagradu (kozmetika ili bedž, nikad sreća).
 
 **Gotovo kad:** svaki čuvar je zagonetka, ne test refleksa ni grind.

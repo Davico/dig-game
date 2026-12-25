@@ -53,8 +53,8 @@ export type Shovel = { id: string, name: string, power: number, price: number, c
 Config.SHOVELS = {
 	{ id = "wood", name = "Wooden Shovel", power = 1, price = 0, color = Color3.fromRGB(176, 122, 70) },
 	{ id = "stone", name = "Stone Shovel", power = 2, price = 150, color = Color3.fromRGB(150, 150, 160) },
-	{ id = "iron", name = "Iron Shovel", power = 4, price = 900, color = Color3.fromRGB(215, 220, 230) },
-	{ id = "crystal", name = "Crystal Shovel", power = 8, price = 5000, color = Color3.fromRGB(120, 220, 255) },
+	{ id = "iron", name = "Iron Shovel", power = 4, price = 7000, color = Color3.fromRGB(215, 220, 230) },
+	{ id = "crystal", name = "Crystal Shovel", power = 8, price = 25000, color = Color3.fromRGB(120, 220, 255) },
 } :: { Shovel }
 
 export type Rarity = { id: string, name: string, weight: number, mult: number, color: Color3 }
@@ -104,7 +104,7 @@ export type EggDef = { id: string, name: string, base: number, hatchSeconds: num
 -- base = coins per second of a common pet from this egg (rarity multiplies it); shards: glowing crystals on the shell
 Config.EGGS = {
 	grass = { id = "grass", name = "Meadow Egg", base = 1, hatchSeconds = 20, color = Color3.fromRGB(190, 240, 150), spots = Color3.fromRGB(90, 180, 80) },
-	clay = { id = "clay", name = "Cave Egg", base = 6, hatchSeconds = 45, color = Color3.fromRGB(240, 170, 120), spots = Color3.fromRGB(170, 90, 60) },
+	clay = { id = "clay", name = "Cave Egg", base = 3, hatchSeconds = 75, color = Color3.fromRGB(240, 170, 120), spots = Color3.fromRGB(170, 90, 60) },
 	crystal = { id = "crystal", name = "Crystal Egg", base = 15, hatchSeconds = 120, color = Color3.fromRGB(170, 240, 255), spots = Color3.fromRGB(150, 110, 240), shards = true },
 } :: { [string]: EggDef }
 
