@@ -27,7 +27,7 @@ export type Kit = {
 	playersInside: (Nest) -> { Player },
 	-- knock a player away from a point. msg: a toast (nil: none); cue: the sound they hear
 	push: (Player, Vector3, string?, string) -> boolean,
-	-- pushed, and a carried egg goes back to its nest
+	-- pushed, and a carried egg goes back to its nest. msg: the one message they see (nil: "You dropped the egg!")
 	bonk: (Player, Vector3, Nest, string?, string) -> (),
 	theftOf: (Player) -> Theft?, -- the theft this player carries right now
 	toast: (Player, string, Color3?) -> (),

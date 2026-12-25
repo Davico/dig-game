@@ -54,7 +54,7 @@ local function chase(n: Nest, b: BadgerModel, walker: Walker.Walker, target: Pla
 	local theft = K.thefts[target]
 	if theft then theft.chased = true end
 	K.chasedBy[target] = n
-	target:SetAttribute("Chased", true) -- the goal bar says RUN
+	target:SetAttribute("Chased", "badger") -- the goal bar says RUN
 	local char = target.Character
 	local firstEgg = K.firstEgg(target)
 	local home = nestCell(n)

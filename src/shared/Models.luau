@@ -324,6 +324,64 @@ function Models.badger(at: CFrame): (Model, Part, Part, { Part })
 	return m, lids, eyes, brows
 end
 
+-- Echo, the blind crystal dragon: round and small (it fits a 1-block tunnel), big ears (it hears everything), happy
+-- closed eyes "^ ^", little wings and a soft glow. Only the body is anchored, the rest is welded to it (like the badger).
+-- Returns the model and its two ears (they grow when it listens).
+function Models.echo(at: CFrame): (Model, { Part })
+	local m = Instance.new("Model")
+	m.Name = "Echo"
+	local crystal, light, dark = Color3.fromRGB(120, 220, 255), Color3.fromRGB(200, 245, 255), Color3.fromRGB(40, 50, 90)
+	local body = ball(m, Vector3.new(2.2, 2, 2.6), crystal, at)
+	body.Name = "Body"
+	local head = ball(m, Vector3.new(1.9, 1.7, 1.8), crystal, at * CFrame.new(0, 0.7, -1.4))
+	head.Name = "Head"
+	ball(m, Vector3.new(0.9, 0.6, 0.8), light, at * CFrame.new(0, 0.45, -2.25)) -- snout: sniff sniff
+	for _, s in { -1, 1 } do
+		-- closed eyes: a little "^"
+		Models.part({ size = Vector3.new(0.4, 0.1, 0.1), color = dark, cf = at * CFrame.new(s * 0.45 - 0.1, 1.05, -2.25) * CFrame.Angles(0, 0, 0.5) }, m)
+		Models.part({ size = Vector3.new(0.4, 0.1, 0.1), color = dark, cf = at * CFrame.new(s * 0.45 + 0.1, 1.05, -2.25) * CFrame.Angles(0, 0, -0.5) }, m)
+		-- wings
+		Models.part({ size = Vector3.new(1.6, 0.12, 1.2), color = light, cf = at * CFrame.new(s * 1.5, 0.6, 0.2) * CFrame.Angles(0, 0, s * 0.5), material = Enum.Material.Neon, transparency = 0.25 }, m)
+	end
+	local ears = {}
+	for _, s in { -1, 1 } do
+		local ear = ball(m, Vector3.new(0.35, 1.4, 1), light, at * CFrame.new(s * 0.75, 1.65, -1.2) * CFrame.Angles(0, 0, -s * 0.35))
+		ear.Name = "Ear"
+		table.insert(ears, ear)
+	end
+	ball(m, Vector3.new(0.6, 0.6, 1.6), crystal, at * CFrame.new(0, -0.1, 1.6)) -- tail
+	Models.part({ size = Vector3.new(0.3, 0.6, 0.3), color = light, cf = at * CFrame.new(0, 0.3, 2.45), material = Enum.Material.Neon }, m)
+	local glow = Instance.new("PointLight")
+	glow.Color = crystal
+	glow.Range = 8
+	glow.Brightness = 0.8
+	glow.Parent = body
+	m.PrimaryPart = body
+	for _, p in m:GetChildren() do
+		if p:IsA("BasePart") and p ~= body then
+			p.Anchored = false
+			p.Massless = true
+			local w = Instance.new("WeldConstraint")
+			w.Part0, w.Part1 = body, p
+			w.Parent = p
+		end
+	end
+	m:SetAttribute("Hover", true) -- clients add a gentle bob (GuardView)
+	m:AddTag("Guard")
+	return m, ears
+end
+
+-- a crystal bell on a short post, standing on the floor at `at`. Its glowing fill rises while it refills.
+-- Touching the bell part rings it. Returns the bell and the fill.
+function Models.bell(parent: Instance, at: CFrame): (Part, Part)
+	Models.part({ size = Vector3.new(0.4, 1.2, 0.4), color = Color3.fromRGB(110, 90, 150), cf = at * CFrame.new(0, 0.6, 0), name = "BellPost" }, parent)
+	local bell = Models.part({ size = Vector3.new(1.8, 1.8, 1.8), color = Color3.fromRGB(160, 230, 255), cf = at * CFrame.new(0, 2, 0), shape = Enum.PartType.Ball, material = Enum.Material.Glass, transparency = 0.35, collide = false, name = "Bell" }, parent)
+	bell.CanTouch = true
+	local fill = Models.part({ size = Vector3.new(1.2, 1.2, 1.2), color = Color3.fromRGB(255, 230, 120), cf = at * CFrame.new(0, 2, 0), shape = Enum.PartType.Ball, material = Enum.Material.Neon, name = "BellFill" }, parent)
+	fill.CanTouch = false
+	return bell, fill
+end
+
 function Models.mole(at: CFrame): Model
 	local m = Instance.new("Model")
 	m.Name = "Mole"

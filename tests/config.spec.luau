@@ -5,6 +5,7 @@ local C = load(configEnv())
 local NAMES = {
 	"dig_grass", "dig_dirt", "dig_clay", "dig_crystal", "dig_blocked", "block_break", "coin", "egg_take",
 	"badger_snore", "badger_wake", "badger_caught", "mole_note", "mole_wrong", "cage_open",
+	"echo_bell", "echo_sniff", "echo_alert", "echo_boop",
 	"egg_shake", "egg_crack", "reveal_common", "reveal_uncommon", "reveal_rare", "reveal_epic", "reveal_legendary", "buy",
 }
 

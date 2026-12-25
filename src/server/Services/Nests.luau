@@ -1,6 +1,7 @@
 --!strict
 -- Hidden nests in the dig field: the egg, its light beam, the prompt and who carries which egg.
--- Each nest is a small puzzle run by its guard (server/Guard): Badger (patience) and MoleGate (memory).
+-- Each nest is a small puzzle run by its guard (server/Guard): Badger (patience), MoleGate (memory) and
+-- Echo (patience and space).
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
@@ -17,6 +18,7 @@ local NestKit = require(Guard.NestKit)
 local GUARDS: { [string]: NestKit.Guard } = {
 	badger = require(Guard.Badger) :: NestKit.Guard,
 	mole = require(Guard.MoleGate) :: NestKit.Guard,
+	echo = require(Guard.Echo) :: NestKit.Guard,
 }
 
 local B = Config.BLOCK
@@ -28,9 +30,10 @@ local nests: { Nest } = {}
 local thefts: { [Player]: Theft } = {}
 local chasedBy: { [Player]: Nest } = {}
 local takeHandler: (Player, Nest) -> () = function() end
-local caughtHandler: (Player, Nest) -> () = function() end
+-- returns true if the player dropped a carried egg (and was told so)
+local caughtHandler: (Player, Nest, string?) -> boolean = function() return false end
 function Nests.onTake(fn: (Player, Nest) -> ()) takeHandler = fn end
-function Nests.onCaught(fn: (Player, Nest) -> ()) caughtHandler = fn end
+function Nests.onCaught(fn: (Player, Nest, string?) -> boolean) caughtHandler = fn end
 
 local fx = Instance.new("Folder")
 fx.Name = "FX"
@@ -68,9 +71,11 @@ local function push(player: Player, from: Vector3, msg: string?, cue: string): b
 	return true
 end
 
--- pushed, and a carried egg goes back to its nest (Eggs tells the player)
+-- pushed, and a carried egg goes back to its nest. One message: msg, or Eggs' "You dropped the egg!"
 local function bonk(player: Player, from: Vector3, n: Nest, msg: string?, cue: string)
-	if push(player, from, msg, cue) then caughtHandler(player, n) end
+	if push(player, from, nil, cue) and not caughtHandler(player, n, msg) and msg then
+		Goals.toast(player, msg, Color3.fromRGB(255, 120, 100))
+	end
 end
 
 -- the theft this player is carrying right now (nil once the egg is delivered, dropped or gone)
@@ -156,8 +161,9 @@ local function buildNest(i: number, d: Config.NestDef): Nest
 	local promptAt = Instance.new("Attachment")
 	promptAt.Parent = egg.PrimaryPart
 	prompt.Parent = promptAt
-	-- a light beam up to the surface shows where the nest is
-	local beam = Models.part({ size = Vector3.new(1.2, 90, 1.2), color = Config.EGGS[d.egg].color, cf = at * CFrame.new(0, 45, 0), material = Enum.Material.Neon, transparency = 0.7 }, fx)
+	-- a light beam up to the surface (and well above it) shows where the nest is, however deep
+	local beamLength = -floorY + 45
+	local beam = Models.part({ size = Vector3.new(1.2, beamLength, 1.2), color = Config.EGGS[d.egg].color, cf = at * CFrame.new(0, beamLength / 2, 0), material = Enum.Material.Neon, transparency = 0.7 }, fx)
 	beam.CanQuery, beam.CanTouch = false, false
 	local labelPart = Models.part({ size = Vector3.new(1, 1, 1), color = Color3.new(1, 1, 1), cf = at * CFrame.new(0, 6.5, 0), transparency = 1 }, folder)
 	labelPart.CanQuery = false

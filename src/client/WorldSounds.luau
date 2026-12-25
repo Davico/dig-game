@@ -1,6 +1,7 @@
 --!strict
 -- Sounds of things that happen in the world (not our shovel): taking an egg, buying, getting caught,
--- the badger snoring and waking up, the mole gate's notes and its cage opening. The server only sets attributes and sends short cues.
+-- the badger snoring and waking up, the mole gate's notes and its cage opening, Echo's bells, sniffs and chirps.
+-- The server only sets attributes and sends short cues.
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
@@ -8,14 +9,20 @@ local Net = require(Shared.Net)
 local Sfx = require(script.Parent.Sfx)
 local SfxRules = require(script.Parent.SfxRules)
 local BadgerCue = require(script.Parent.BadgerCue)
+local EchoCue = require(script.Parent.EchoCue)
 
 local player = Players.LocalPlayer
 local WorldSounds = {}
 
 -- cues from Net "Fx" -> sound name
-local CUES: { [string]: string } = { buy = "buy", caught = "badger_caught", wrong = "mole_wrong" }
+local CUES: { [string]: string } = { buy = "buy", caught = "badger_caught", wrong = "mole_wrong", echo_boop = "echo_boop", echo_caught = "echo_boop" }
 
 local function watchPad(pad: BasePart)
+	if pad.Name == "Bell" then
+		-- Echo's bells: a chime each time one rings
+		pad:GetAttributeChangedSignal("Rung"):Connect(function() Sfx.play("echo_bell", { at = pad.Position }) end)
+		return
+	end
 	local note = pad:GetAttribute("Note") :: number?
 	if not note then return end
 	pad:GetAttributeChangedSignal("Lit"):Connect(function()
@@ -50,6 +57,16 @@ local function watchNest(folder: Instance)
 		end
 		if cue.play and body then Sfx.play(cue.play, { at = body.Position }) end -- only as a world sound, never 2D for the whole server
 	end
+	-- Echo: a sniff at each bell, a chirp when its egg is gone
+	local echoState: string? = nil
+	folder:GetAttributeChangedSignal("Echo"):Connect(function()
+		local next = folder:GetAttribute("Echo") :: string?
+		local name = EchoCue.cue(echoState, next)
+		echoState = next
+		local echo = folder:FindFirstChild("Echo") :: Model?
+		local body = echo and echo.PrimaryPart
+		if name and body then Sfx.play(name, { at = body.Position }) end
+	end)
 	folder:GetAttributeChangedSignal("Badger"):Connect(onBadger)
 	if folder:GetAttribute("Badger") ~= nil then onBadger() end
 	folder:GetAttributeChangedSignal("Open"):Connect(function()

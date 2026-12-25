@@ -47,7 +47,8 @@ end
 
 -- what the goal bar says right now: being chased, carrying an egg and a dropped egg come before the saved goal
 local function goalLine(): string?
-	if player:GetAttribute("Chased") == true then return Config.GOAL_CHASED end
+	local chased = player:GetAttribute("Chased") :: string?
+	if chased and Config.GOAL_CHASED[chased] then return Config.GOAL_CHASED[chased] end
 	if player:GetAttribute("Carrying") ~= nil then return Config.GOAL_CARRYING end
 	local n = player:GetAttribute("Goal") :: number?
 	if n == 4 then return Config.GOAL_EGG_DROPPED end -- goal 4 without an egg: it was dropped

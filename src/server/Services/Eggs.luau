@@ -182,11 +182,11 @@ end
 
 function Eggs.start()
 	Nests.onTake(take)
-	Nests.onCaught(function(player, _n)
-		if carrying[player] then
-			dropCarry(player)
-			Goals.toast(player, "You dropped the egg! It went back to the nest 🥚", Color3.fromRGB(255, 140, 120))
-		end
+	Nests.onCaught(function(player, _n, msg)
+		if not carrying[player] then return false end
+		dropCarry(player)
+		Goals.toast(player, msg or "You dropped the egg! It went back to the nest 🥚", Color3.fromRGB(255, 140, 120))
+		return true
 	end)
 	Data.onLoaded(function(player)
 		task.wait(0.5)

@@ -1,6 +1,7 @@
 -- source: src/server/Guard/Walker.luau
 -- with: src/server/Guard/CellPath.luau
 -- with: src/server/Guard/ChaseRules.luau
+-- with: src/server/Guard/EchoRules.luau
 -- with: src/shared/Grid.luau
 -- with: src/shared/Config.luau
 -- The real Walker with a new path every Config.BADGER.repath seconds (as in a chase): it keeps its speed, never steps
@@ -10,6 +11,7 @@ local Config = loadWith("src/shared/Config.luau", configEnv())
 local Grid = loadWith("src/shared/Grid.luau", { script = { Parent = { Config = Config } }, require = function(x) return x end, Vector3 = Vector3 })
 local CellPath = loadWith("src/server/Guard/CellPath.luau", { Vector3 = Vector3 })
 local R = loadWith("src/server/Guard/ChaseRules.luau", { Vector3 = Vector3 })
+local E = loadWith("src/server/Guard/EchoRules.luau", { Vector3 = Vector3 })
 local CFrame = {
 	lookAt = function(at, target)
 		local d = target - at
@@ -207,5 +209,115 @@ end)
 case("chase through the Walker: a beginner (first egg) gets away", function()
 	local why = chaseRun({ firstEgg = true })
 	if why == "caught" then error("caught on the first egg") end
+end)
+-- Echo's chase, flown by the Walker. A 5x5x3 chamber deep in the crystal layer, the player came down a shaft from
+-- the clay. Every run starts the only way the egg can be taken: the player rings the bell in one corner, Echo flies
+-- there and sniffs, the player takes the egg and runs. o.climb: climbing speed up the shaft (x carry speed), nil = no
+-- ladders; o.tunnel: a long tunnel at the floor, out to the field's edge, and the player runs along it
+local EN = v3(11, 25, 11)
+local ecfg = Config.ECHO
+local function echoRun(o: { climb: number?, tunnel: boolean? }): (string, number)
+	local isAir, carve = world()
+	for x = EN.X - 2, EN.X + 2 do
+		for z = EN.Z - 2, EN.Z + 2 do
+			for y = EN.Y - 2, EN.Y do carve(x, y, z) end
+		end
+	end
+	local shaft = v3(EN.X + 2, 0, EN.Z) -- dug down at the chamber's +x side
+	for y = 14, EN.Y - 3 do carve(shaft.X, y, shaft.Z) end
+	if o.tunnel then for x = EN.X + 3, 23 do carve(x, EN.Y, EN.Z) end end
+	local home = v3(EN.X + 1, EN.Y, EN.Z + 1)
+	local bellCell = v3(EN.X - 2, EN.Y, EN.Z - 2)
+	local over = v3(bellCell.X, bellCell.Y - 1, bellCell.Z)
+	local w = W.new({ PrimaryPart = { CFrame = CFrame.lookAt(floorOf(home) + v3(0, B / 2, 0), floorOf(home) + v3(-1, B / 2, 0)), Position = floorOf(home) + v3(0, B / 2, 0) } }, B / 2, isAir, true)
+	local feet = floorOf(bellCell) -- the player just rang the bell
+	local egg = floorOf(EN)
+	local shaftFoot = floorOf(v3(shaft.X, EN.Y, shaft.Z))
+	local dt, t = 1 / 60, 0
+	local taken: number? = nil
+	local phase, phaseAt, nextPath = "bell", 0, 0
+	local reached, aboveFor = true, 0
+	local function within(c): boolean return E.within(ecfg, c, EN) end
+	local function moveToward(goal, speed: number)
+		local d = goal - feet
+		local step = speed * dt
+		feet = if d.Magnitude <= step then goal else feet + d.Unit * step
+	end
+	while t < 90 do
+		t += dt
+		-- the player
+		if not taken then
+			moveToward(egg, 16)
+			if (feet - egg).Magnitude < 0.01 then taken = t + 0.25 end -- the prompt is held for 0.25 s
+		elseif t >= taken then
+			if o.climb and math.abs(feet.X - shaftFoot.X) < 0.01 and math.abs(feet.Z - shaftFoot.Z) < 0.01 then
+				feet = v3(feet.X, math.min(feet.Y + o.climb * CARRY * dt, -60), feet.Z) -- up the ladders
+			elseif o.climb then
+				moveToward(shaftFoot, CARRY)
+			elseif o.tunnel then
+				moveToward(floorOf(v3(23, EN.Y, EN.Z)), CARRY)
+			else
+				-- trapped in the chamber: keep to the corner farthest from Echo
+				local best, bestD = feet, -1
+				for _, c in { v3(-2, 0, -2), v3(2, 0, -2), v3(-2, 0, 2), v3(2, 0, 2) } do
+					local p = floorOf(EN + c)
+					local d = (p - w.pos).Magnitude
+					if d > bestD then best, bestD = p, d end
+				end
+				moveToward(best, CARRY)
+			end
+		end
+		-- Echo
+		if phase == "bell" then
+			if t >= nextPath then W.path(w, over); nextPath = t + 0.5 end
+			W.step(w, dt, ecfg.flySpeed)
+			if W.cell(w) == over and W.done(w) then phase, phaseAt = "sniff", t end
+		elseif phase == "sniff" and t - phaseAt >= ecfg.sniff then
+			if not taken then error("the player never got the egg while Echo sniffed") end
+			phase, phaseAt = "alert", t
+		elseif phase == "alert" and t - phaseAt >= ecfg.alert then
+			phase, phaseAt, nextPath = "chase", t, t
+		elseif phase == "chase" then
+			local ct = t - phaseAt
+			local cell = cellOf(feet)
+			if t >= nextPath then
+				reached = W.path(w, cell, within)
+				nextPath = t + ecfg.repath
+			end
+			local above = W.cell(w).Y - cell.Y
+			aboveFor = if R.outOfReach(ecfg, above, reached) then aboveFor + dt else 0
+			local why = R.giveUp(ecfg, { gone = false, elapsed = ct, far = R.cells(cell, EN), above = above, reached = reached, aboveFor = aboveFor })
+			if why then return why, t end
+			W.step(w, dt, R.speed(ecfg, ct, false))
+			if R.caught(ecfg, w.pos, feet) then return "caught", t end
+		end
+		if taken and taken > t then
+			-- holding the prompt: Echo must still be away (bell or sniff), or the egg could not be taken
+			if not E.canTake(phase) then error(`egg taken while Echo is in {phase}`) end
+		end
+	end
+	return "never", t
+end
+
+case("Echo: ladders ready in the shaft, the bell's head start is enough at any climbing speed", function()
+	for _, k in { 0.5, 0.7, 1 } do
+		local why, t = echoRun({ climb = k })
+		print(`    climbing at {k} x carry: {why} after {math.floor(t * 10) / 10} s`)
+		eq(why, "above", `climbing at {k} x carry speed`)
+	end
+end)
+case("Echo: placing ladders on the way up (slow) still gets away after the bell", function()
+	local why, t = echoRun({ climb = 0.3 })
+	print(`    placing ladders: {why} after {math.floor(t * 10) / 10} s`)
+	eq(why, "above", "escaped")
+end)
+case("Echo: rang, took the egg, no ladders and no second bell: caught", function()
+	local why = echoRun({})
+	eq(why, "caught", "trapped in the chamber")
+end)
+case("Echo: a long tunnel in the crystal layer does not save you: caught (the way out is up)", function()
+	local why, t = echoRun({ tunnel = true })
+	print(`    tunnel: {why} after {math.floor(t * 10) / 10} s`)
+	eq(why, "caught", "tunnel")
 end)
 finish()

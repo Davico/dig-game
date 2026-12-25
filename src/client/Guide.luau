@@ -17,6 +17,12 @@ local DISTANCE = 5 -- studs from the player
 local HIDE_WITHIN = 8 -- close enough: no arrow
 local COLOR = Color3.fromRGB(255, 220, 60)
 local FIELD_HALF = Config.FIELD.size * Config.BLOCK / 2
+local CRYSTAL_TOP = (function(): number
+	for _, l in Config.LAYERS do
+		if l.glow then return -l.from * Config.BLOCK end
+	end
+	return -math.huge
+end)()
 
 local function myPlot(): Folder?
 	for _, f in workspace:GetChildren() do
@@ -59,6 +65,8 @@ local function gather(root: BasePart, sticky: number?): GuideTarget.World
 		shop = shopPos,
 		nests = nests,
 		stickyNest = sticky,
+		chased = player:GetAttribute("Chased") :: string?,
+		inCrystal = me.Y - 2 < CRYSTAL_TOP, -- the root is about 2 studs above the feet
 	}
 end
 

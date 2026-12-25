@@ -1,7 +1,8 @@
 --!strict
 -- Smooth movement for nest guards (the badger). The server moves only the guard's anchored PrimaryPart (the rest is
 -- welded to it); its updates arrive in steps, so here the part glides toward the newest one every frame.
--- A big jump (back home after a field reset) is not smoothed.
+-- A big jump (back home after a field reset) is not smoothed. A guard with the "Hover" attribute (Echo) also bobs
+-- gently up and down here, on this client only.
 local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 
@@ -9,7 +10,8 @@ local GuardView = {}
 local RATE = 18 -- higher follows closer (and shows more of the steps)
 local SNAP = 12 -- studs: farther than this, just jump there
 
-type Follow = { root: BasePart, target: CFrame, shown: CFrame, mine: CFrame? }
+type Follow = { root: BasePart, target: CFrame, shown: CFrame, mine: CFrame?, hover: boolean, phase: number }
+local BOB, BOB_HZ = 0.3, 0.8 -- studs, bobs per second
 local follows: { [BasePart]: Follow } = {}
 
 local function watch(model: Instance)
@@ -25,7 +27,7 @@ local function watch(model: Instance)
 		return
 	end
 	if follows[root] then return end
-	local f: Follow = { root = root, target = root.CFrame, shown = root.CFrame, mine = nil }
+	local f: Follow = { root = root, target = root.CFrame, shown = root.CFrame, mine = nil, hover = model:GetAttribute("Hover") == true, phase = math.random() * 6 }
 	follows[root] = f
 	root:GetPropertyChangedSignal("CFrame"):Connect(function()
 		if root.CFrame ~= f.mine then f.target = root.CFrame end -- from the server, not our own smoothing
@@ -46,9 +48,11 @@ function GuardView.start()
 			else
 				f.shown = f.shown:Lerp(f.target, 1 - math.exp(-RATE * dt))
 			end
-			if f.shown ~= root.CFrame then
-				f.mine = f.shown
-				root.CFrame = f.shown
+			local show = f.shown
+			if f.hover then show = show + Vector3.new(0, math.sin(os.clock() * BOB_HZ * math.pi * 2 + f.phase) * BOB, 0) end
+			if show ~= root.CFrame then
+				f.mine = show
+				root.CFrame = show
 			end
 		end
 	end)

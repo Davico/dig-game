@@ -14,9 +14,12 @@ export type World = {
 	shop: Vector3?,
 	nests: { NestInfo },
 	stickyNest: number?, -- the nest we pointed at last time
+	chased: string?, -- which kind of guard chases us ("badger", "echo"), nil: none
+	inCrystal: boolean, -- standing in the crystal layer (where Echo can fly)
 }
 
 local GuideTarget = {}
+GuideTarget.UP = 20 -- studs: "straight up" is a point this far above us
 
 -- onboarding nests are the badger ones (goal 3 text talks about the badger)
 local function pickNest(w: World): (Vector3?, number?)
@@ -45,6 +48,8 @@ end
 -- returns the target (nil = hide the arrow) and the nest to stick to next time
 function GuideTarget.pick(w: World): (Vector3?, number?)
 	local goal = w.goal
+	-- Echo flies after us: the way out is up, out of the crystals (it never leaves them); then home as usual
+	if w.carrying and w.chased == "echo" and w.inCrystal then return w.me + Vector3.new(0, GuideTarget.UP, 0), nil end
 	if w.carrying then
 		return incubator(w, function(i) return not i.hasEgg end) or w.plot, nil
 	end

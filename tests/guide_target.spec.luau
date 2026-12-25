@@ -1,12 +1,12 @@
 -- source: src/client/GuideTarget.luau
 -- Where the goal arrow points for every goal, including a dropped egg on goal 4.
-local G = load({})
+local G = load({ Vector3 = Vector3 })
 
 local PIT, PLOT, SHOP = v3(0, 2, 0), v3(90, 0, 0), v3(100, 4, 10)
 local function world(t)
 	return {
 		goal = t.goal, carrying = t.carrying or false, me = t.me or v3(80, 3, 0), inField = t.inField or false,
-		pit = PIT, plot = PLOT, shop = SHOP, stickyNest = t.sticky,
+		pit = PIT, plot = PLOT, shop = SHOP, stickyNest = t.sticky, chased = t.chased, inCrystal = t.inCrystal or false,
 		incubators = t.incubators or {
 			{ pos = v3(81, 2, -9), hasEgg = false, ready = false },
 			{ pos = v3(90, 2, -12), hasEgg = false, ready = false },
@@ -73,5 +73,11 @@ case("goal 6: the shop; after onboarding only a ready egg", function()
 	eq(G.pick(world({ goal = 6 })), SHOP, "shop")
 	eq(G.pick(world({ goal = 7 })), nil, "nothing to do")
 	eq(G.pick(world({ goal = 7, incubators = { { pos = v3(81, 2, -9), hasEgg = true, ready = true } } })), v3(81, 2, -9), "ready egg")
+end)
+case("Echo chases us in the crystal layer: straight up; out of the crystals: home again", function()
+	local me = v3(0, -100, 0)
+	eq(G.pick(world({ goal = 7, carrying = true, chased = "echo", inCrystal = true, me = me })), me + v3(0, G.UP, 0), "up")
+	eq(G.pick(world({ goal = 7, carrying = true, chased = "echo", inCrystal = false, me = v3(0, -70, 0) })), v3(81, 2, -9), "out: the free incubator")
+	eq(G.pick(world({ goal = 7, carrying = true, chased = "badger", inCrystal = false })), v3(81, 2, -9), "badger: home as before")
 end)
 finish()

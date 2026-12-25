@@ -107,7 +107,8 @@ Config.EGGS = {
 	crystal = { id = "crystal", name = "Crystal Egg", base = 15, hatchSeconds = 120, color = Color3.fromRGB(170, 240, 255), spots = Color3.fromRGB(150, 110, 240), shards = true },
 } :: { [string]: EggDef }
 
--- nests are carved into the field: badger nests (freeze when it wakes) and mole gates (repeat the light pattern)
+-- nests are carved into the field: badger nests (freeze when it wakes), mole gates (repeat the light pattern) and
+-- Echo's crystal chambers (ring a bell, take the egg while it sniffs, climb out of the crystal layer)
 export type NestDef = { kind: string, egg: string, ix: number, iy: number, iz: number }
 Config.NESTS = {
 	{ kind = "badger", egg = "grass", ix = 4, iy = 4, iz = 4 },
@@ -117,12 +118,16 @@ Config.NESTS = {
 	{ kind = "mole", egg = "clay", ix = 10, iy = 13, iz = 4 },
 	{ kind = "mole", egg = "clay", ix = 4, iy = 15, iz = 12 },
 	{ kind = "mole", egg = "clay", ix = 17, iy = 14, iz = 15 },
+	{ kind = "echo", egg = "crystal", ix = 11, iy = 25, iz = 11 },
+	{ kind = "echo", egg = "crystal", ix = 19, iy = 26, iz = 10 },
+	{ kind = "echo", egg = "crystal", ix = 11, iy = 26, iz = 19 },
 } :: { NestDef }
 -- chamber size per kind: half = cells from the center to a side wall (1 = 3x3), height = cells up from the floor cell
 export type NestShape = { half: number, height: number }
 Config.NEST_SHAPES = {
 	badger = { half = 1, height = 2 },
 	mole = { half = 1, height = 2 },
+	echo = { half = 2, height = 3 }, -- 5x5, 3 high: room for the egg, Echo and three bells
 } :: { [string]: NestShape }
 Config.EGG_RESPAWN = 45
 -- the badger. Asleep, then awake for a while: who moves inside the nest is pushed out, but an egg carrier is chased.
@@ -142,6 +147,23 @@ Config.BADGER = {
 	chaseTime = 10, leash = 14, giveUpAbove = 2, aboveHold = 0.5,
 	catchRange = 4, catchHeight = 3, catchBelow = 2,
 	repath = 0.25, confused = 1.5, returnSpeed = 8, restAfterEscape = 15, restAfterCatch = 8,
+}
+-- Echo, the blind crystal dragon: it only hears. It hovers by its egg; three bells stand in the chamber's corners.
+--   warnRadius: studs from the egg where it hears you (while it is home); warnTime: seconds of warning before it pushes
+--   flySpeed: flying to a bell and back home; sniff: seconds it sniffs at a bell; boop: studs around that bell where
+--     it finds (and gently pushes) someone; refill: seconds until a rung bell can ring again
+--   alert: seconds of ❓/❗ before it chases the thief; minLayer: it never flies above this row (the crystal top)
+--   the chase uses the same rules as the badger (Guard/ChaseRules): speedStart/speedGain/speedMax, chaseTime, leash
+--     (cells from the nest), giveUpAbove/aboveHold (you climbed out of the crystal layer), catchRange/catchHeight/
+--     catchBelow (it flies, so it touches you on a ladder too); restAfterEscape/restAfterCatch: it rests (bells do
+--     nothing) after a chase; sleepMin/sleepMax are unused (it never naps on its own)
+Config.ECHO = {
+	warnRadius = 6, warnTime = 1.2, flySpeed = 8, sniff = 4, boop = 5, refill = 10, alert = 1.5, minLayer = 20,
+	speedStart = 7, speedGain = 1, speedMax = 13.5, firstEggSpeed = 13.5,
+	chaseTime = 20, leash = 16, giveUpAbove = 1, aboveHold = 0.3,
+	catchRange = 3.5, catchHeight = 4, catchBelow = 4,
+	repath = 0.25, confused = 1.5, returnSpeed = 6,
+	restAfterEscape = 15, restAfterCatch = 8, sleepMin = 0, sleepMax = 0,
 }
 -- how nest guards move (Guard/Walker): falling speed in studs/s
 Config.GUARD = { fallSpeed = 30 }
@@ -176,6 +198,10 @@ Config.SOUNDS = {
 	mole_note = { id = "", volume = 0.5, voices = 3 },
 	mole_wrong = { id = "", volume = 0.5 },
 	cage_open = { id = "", volume = 0.6 },
+	echo_bell = { id = "", volume = 0.8 },
+	echo_sniff = { id = "", volume = 0.8 },
+	echo_alert = { id = "", volume = 1 },
+	echo_boop = { id = "", volume = 1 },
 	egg_shake = { id = "rbxasset://sounds/clickfast.wav", volume = 1.1 },
 	egg_crack = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 1.1 },
 	reveal_common = { id = REVEAL_JINGLE, volume = 1.1 },
@@ -198,8 +224,12 @@ Config.GOALS = {
 -- the goal bar while carrying an egg, and on goal 4 after the egg was dropped (it went back to its nest)
 Config.GOAL_CARRYING = "🥚 Bring the egg to your plot 🏠"
 Config.GOAL_EGG_DROPPED = "Get the egg again! 🥚"
--- the goal bar while a badger chases you (the arrow still points at your plot). The only message about the chase
--- while it runs; why you got away comes after ("You escaped!")
-Config.GOAL_CHASED = "RUN! Climb a ladder! 🪜"
+-- the goal bar while a guard chases you, per kind (the player's "Chased" attribute). The only message about the chase
+-- while it runs; why you got away comes after ("You escaped!"). The arrow points at your plot, or straight up while
+-- Echo chases you in the crystal layer.
+Config.GOAL_CHASED = {
+	badger = "RUN! Climb a ladder! 🪜",
+	echo = "RUN UP! Out of the crystals ⬆️💎",
+} :: { [string]: string }
 
 return Config
