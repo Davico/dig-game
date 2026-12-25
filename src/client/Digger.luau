@@ -1,6 +1,8 @@
 --!strict
 -- Shovel: hold click or a still finger on a block to keep digging; a tap is one hit.
 -- Ladder: click or tap a wall or a ladder to place one. A moving finger only turns the camera.
+-- A finger that starts at the joystick is walking and never digs, but a second finger can dig while walking.
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
@@ -37,6 +39,29 @@ local function equipped(): string?
 	local char = player.Character
 	local tool = char and char:FindFirstChildOfClass("Tool")
 	return tool and tool:GetAttribute("Kind") :: string?
+end
+
+-- the joystick's frame on screen, in the same pixels as input positions (nil: no touch controls yet)
+local function joystickRect(): TouchGesture.Rect?
+	local pg = player:FindFirstChildOfClass("PlayerGui")
+	local touchGui = pg and pg:FindFirstChild("TouchGui") :: ScreenGui?
+	local controls = touchGui and touchGui:FindFirstChild("TouchControlFrame")
+	if not touchGui or not controls then return nil end
+	for _, name in { "DynamicThumbstickFrame", "ThumbstickFrame" } do
+		local f = controls:FindFirstChild(name) :: GuiObject?
+		if f and f.Visible then
+			local pos, size = f.AbsolutePosition, f.AbsoluteSize
+			if touchGui.IgnoreGuiInset then pos -= GuiService:GetGuiInset() end
+			return { x = pos.X, y = pos.Y, w = size.X, h = size.Y }
+		end
+	end
+	return nil
+end
+
+local function walking(): boolean
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	return hum ~= nil and hum.MoveDirection.Magnitude > 0.1
 end
 
 local function cast(screen: Vector2): RaycastResult?
@@ -158,6 +183,8 @@ function Digger.start()
 	local mousePointer: Vector2? = nil
 	local mouseHolding = false
 	-- touch: only one finger is followed; the joystick and buttons (processed input) are never followed
+	local touches: { [InputObject]: boolean } = {} -- every finger on the screen, the joystick's too
+	local touchCount = 0
 	local touchInput: InputObject? = nil
 	local gesture: TouchGesture.Gesture? = nil
 	local lastDig = 0
@@ -195,6 +222,10 @@ function Digger.start()
 	end
 
 	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+		if input.UserInputType == Enum.UserInputType.Touch and not touches[input] then
+			touches[input] = true
+			touchCount += 1
+		end
 		if processed then return end
 		local at = Vector2.new(input.Position.X, input.Position.Y)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
@@ -202,6 +233,8 @@ function Digger.start()
 			mouseHolding = true
 			if equipped() == "Ladder" then placeLadder(at) end
 		elseif input.UserInputType == Enum.UserInputType.Touch then
+			-- walking: not a dig, and not a second finger that would stop someone else's dig
+			if TouchGesture.inJoystickZone(at, joystickRect(), camera.ViewportSize) then return end
 			if gesture then
 				-- a second finger: pinch zoom, not digging
 				TouchGesture.cancel(gesture :: TouchGesture.Gesture)
@@ -221,6 +254,10 @@ function Digger.start()
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input: InputObject)
+		if touches[input] then
+			touches[input] = nil
+			touchCount -= 1
+		end
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			mouseHolding = false
 		elseif input == touchInput and gesture then
@@ -236,6 +273,12 @@ function Digger.start()
 		end
 	end)
 
+	-- an app switch can swallow InputEnded: start counting fingers again
+	UserInputService.WindowFocusReleased:Connect(function()
+		table.clear(touches)
+		touchCount = 0
+	end)
+
 	RunService.RenderStepped:Connect(function()
 		local kind = equipped()
 		box.Adornee = nil
@@ -243,6 +286,10 @@ function Digger.start()
 		-- where we aim and whether we keep digging: a following finger wins over the mouse
 		local pointer, holding = mousePointer, mouseHolding
 		if gesture then
+			-- the character started walking and this is the only finger: it is the joystick after all
+			if TouchGesture.walkCancels(gesture :: TouchGesture.Gesture, walking(), touchCount) then
+				TouchGesture.cancel(gesture :: TouchGesture.Gesture)
+			end
 			local state = TouchGesture.update(gesture :: TouchGesture.Gesture, os.clock())
 			pointer = if state == "cancelled" then nil else (gesture :: TouchGesture.Gesture).at
 			holding = state == "digging"

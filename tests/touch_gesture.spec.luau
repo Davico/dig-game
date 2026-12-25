@@ -1,6 +1,6 @@
 -- source: src/client/TouchGesture.luau
 -- A still finger digs, a moving finger turns the camera; a tap is one hit or one ladder.
-local Config = { TOUCH = { slop = 14, digSlop = 40, tapMax = 0.15, ladderTapMax = 0.35 } }
+local Config = { TOUCH = { slop = 14, digSlop = 40, tapMax = 0.15, ladderTapMax = 0.35, joystickPad = 40, joystickW = 0.4, joystickH = 0.55 } }
 local G = load({
 	game = { GetService = function() return { Shared = { Config = Config } } end },
 	require = function(x) return x end,
@@ -55,5 +55,29 @@ case("ladder: a tap up to ladderTapMax places it, longer does not, it never digs
 end)
 case("ladder: a drag does not place", function()
 	local g = G.new("Ladder", v2(1, 1), 0); G.move(g, v2(30, 1)); eq(G.finish(g, 0.1), false, "tap")
+end)
+case("a touch on the joystick frame or up to 40 px around it is walking", function()
+	local frame = { x = 20, y = 200, w = 120, h = 120 } -- 20..140 x 200..320
+	local screen = v2(800, 400)
+	eq(G.inJoystickZone(v2(80, 260), frame, screen), true, "inside")
+	eq(G.inJoystickZone(v2(180, 260), frame, screen), true, "40 px right")
+	eq(G.inJoystickZone(v2(80, 160), frame, screen), true, "40 px above")
+	eq(G.inJoystickZone(v2(181, 260), frame, screen), false, "41 px right")
+	eq(G.inJoystickZone(v2(80, 159), frame, screen), false, "41 px above")
+	eq(G.inJoystickZone(v2(600, 300), frame, screen), false, "right side digs")
+end)
+case("without a joystick frame the bottom-left zone is walking", function()
+	local screen = v2(800, 400)
+	eq(G.inJoystickZone(v2(100, 350), nil, screen), true, "bottom left")
+	eq(G.inJoystickZone(v2(500, 350), nil, screen), false, "bottom right")
+	eq(G.inJoystickZone(v2(100, 100), nil, screen), false, "top left")
+end)
+case("walking with only this finger on the screen cancels it; a second finger keeps digging", function()
+	local g = G.new("Shovel", v2(500, 200), 0)
+	eq(G.walkCancels(g, false, 1), false, "standing still")
+	eq(G.walkCancels(g, true, 2), false, "walking with another finger")
+	eq(G.walkCancels(g, true, 1), true, "walking, only finger")
+	G.cancel(g)
+	eq(G.walkCancels(g, true, 1), false, "already cancelled")
 end)
 finish()

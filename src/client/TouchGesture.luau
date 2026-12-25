@@ -5,6 +5,7 @@ local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 
 export type State = "pending" | "digging" | "cancelled"
 export type Gesture = { kind: string, start: Vector2, at: Vector2, t0: number, state: State }
+export type Rect = { x: number, y: number, w: number, h: number }
 
 local TouchGesture = {}
 
@@ -37,6 +38,22 @@ function TouchGesture.finish(g: Gesture, now: number): boolean
 	local tap = g.state == "pending" and (g.kind ~= "Ladder" or now - g.t0 < Config.TOUCH.ladderTapMax)
 	g.state = "cancelled"
 	return tap
+end
+
+-- a touch that starts here is walking, never digging: the joystick's frame (screen pixels) plus joystickPad around it,
+-- or without a frame the bottom-left zone of the screen
+function TouchGesture.inJoystickZone(pos: Vector2, frame: Rect?, screen: Vector2): boolean
+	local t = Config.TOUCH
+	if frame then
+		local pad = t.joystickPad
+		return pos.X >= frame.x - pad and pos.X <= frame.x + frame.w + pad and pos.Y >= frame.y - pad and pos.Y <= frame.y + frame.h + pad
+	end
+	return pos.X <= screen.X * t.joystickW and pos.Y >= screen.Y * (1 - t.joystickH)
+end
+
+-- the character walks while this is the only finger on the screen: the finger is the joystick, not a dig
+function TouchGesture.walkCancels(g: Gesture, moving: boolean, touches: number): boolean
+	return g.state ~= "cancelled" and moving and touches <= 1
 end
 
 return TouchGesture

@@ -21,7 +21,9 @@ Config.FX = {
 -- touch: a still finger digs, a moving finger turns the camera (pixels, seconds)
 --   tapMax: shorter = one shovel hit, longer = keep digging; ladderTapMax: a ladder is placed on a tap this short
 --   slop: how far a finger may slide before digging starts; digSlop: once digging
-Config.TOUCH = { slop = 14, digSlop = 40, tapMax = 0.15, ladderTapMax = 0.35 }
+--   joystickPad: a touch this close to the joystick's frame never digs (it is walking);
+--   joystickW/joystickH: without a joystick frame, the bottom-left zone (share of the screen width and of its height)
+Config.TOUCH = { slop = 14, digSlop = 40, tapMax = 0.15, ladderTapMax = 0.35, joystickPad = 40, joystickW = 0.4, joystickH = 0.55 }
 
 -- coins: what breaking one block of this layer pays
 export type Layer = { name: string, from: number, to: number, hardness: number, coins: number, color: Color3, color2: Color3, material: Enum.Material }
