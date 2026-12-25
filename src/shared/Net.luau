@@ -7,7 +7,9 @@ local RunService = game:GetService("RunService")
 -- SoundTest: server -> one player, the /soundtest dev command
 -- Trap: client -> server, the TRAP button was pressed; server -> client, the seconds until it is ready again and the
 -- cell it dug (0 and no cell: nothing could be dug)
-local NAMES = { "Dig", "PlaceLadder", "Reveal", "Toast", "Hover", "Home", "Fx", "SetMuted", "SoundTest", "Trap" }
+-- EggHome: server -> one player, a badger's egg made it home: the egg kind, where it was carried and where it lands in
+-- the incubator (the client flies it there, with confetti)
+local NAMES = { "Dig", "PlaceLadder", "Reveal", "Toast", "Hover", "Home", "Fx", "SetMuted", "SoundTest", "Trap", "EggHome" }
 -- effects only: losing one now and then is fine, and they never wait behind other messages
 local UNRELIABLE = { "DigFx" }
 

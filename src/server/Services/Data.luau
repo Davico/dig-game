@@ -15,9 +15,10 @@ export type SaveData = {
 	hatched: number,
 	muted: boolean, -- a setting, not progress: a reset keeps it
 	crystalHome: boolean, -- brought a Crystal Egg home at least once (goal 8 finishes itself when the player gets there)
+	tips: { [string]: boolean }, -- one-time tips already shown (the chase's "trap" and "dodge")
 }
 
-local TEMPLATE: SaveData = { coins = 0, shovel = 1, pets = {}, incubators = {}, goal = 1, hatched = 0, muted = false, crystalHome = false }
+local TEMPLATE: SaveData = { coins = 0, shovel = 1, pets = {}, incubators = {}, goal = 1, hatched = 0, muted = false, crystalHome = false, tips = {} }
 
 local Store = ProfileStore.New("PlayerData_v1", TEMPLATE)
 local profiles: { [Player]: any } = {}

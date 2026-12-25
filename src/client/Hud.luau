@@ -11,6 +11,7 @@ local Layout = require(script.Parent.Layout)
 local PlayerList = require(script.Parent.PlayerList)
 local Sfx = require(script.Parent.Sfx)
 local TrapButton = require(script.Parent.TrapButton)
+local ChaseWow = require(script.Parent.ChaseWow)
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
@@ -238,6 +239,7 @@ function Hud.start(): ScreenGui
 		end
 		PlayerList.apply(s, screen)
 		TrapButton.apply(s)
+		ChaseWow.apply(s)
 	end
 
 	-- replace: the server wants this one alone on screen (during a chase: one message at a time)
@@ -269,6 +271,7 @@ function Hud.start(): ScreenGui
 	end)
 
 	PlayerList.start(gui, not Layout.isPhone(camera.ViewportSize, UserInputService.TouchEnabled))
+	ChaseWow.start(gui)
 	TrapButton.start(gui, function()
 		if sizes then apply() end
 	end)

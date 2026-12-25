@@ -2,7 +2,7 @@
 -- The "chase home" probe: you see how good a badger's egg is before you take it. Each egg gets a rarity floor
 -- (Common+, Rare+ or Epic+, how often: Config.CHASE_HOME.tierWeights) shown over the nest in that rarity's color.
 -- The pet inside is rolled when it hatches, never below the floor; which animal it is stays a surprise.
--- Rarer floors make the badger a little faster (HomeChaseRules.speed). Pure: tests/egg_floor.spec.luau runs it.
+-- The floor also picks how hard the badger's chase is (HomeChaseRules.level: 🦡 / 🦡🦡 / 🦡🦡🦡 over the nest). Pure: tests/egg_floor.spec.luau runs it.
 -- Luck is only ever won by playing: floors are never sold.
 export type RarityLike = { id: string, name: string, weight: number, mult: number }
 

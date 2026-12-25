@@ -7,7 +7,7 @@ local NAMES = {
 	"badger_snore", "badger_wake", "badger_caught", "mole_note", "mole_wrong", "cage_open",
 	"echo_bell", "echo_sniff", "echo_alert", "echo_boop", "echo_wings", "badger_paws",
 	"badger_shout", "badger_charge", "badger_fall", "badger_dizzy", "badger_burrow",
-	"music_badger_chase", "music_echo_chase",
+	"music_badger_chase", "music_echo_chase", "badger_whistle", "safe",
 	"egg_shake", "egg_crack", "reveal_common", "reveal_uncommon", "reveal_rare", "reveal_epic", "reveal_legendary", "buy",
 }
 

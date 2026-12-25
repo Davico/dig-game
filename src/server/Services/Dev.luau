@@ -6,6 +6,7 @@
 --   /crystal         jump into an Echo chamber (/crystal 2: the second one), in the corner without a bell
 --   /badger          jump into the nearest badger nest, in the corner away from the badger
 --   /pets crystal    get all five pets of an egg (grass, clay, crystal)
+--   /egg rare        the nearest badger nest gets a Rare+ egg (common, rare, epic): try each chase level
 --   /soundtest       play every sound in turn, with its name, id and whether it loaded (SoundTest on the client)
 -- Allowed in Studio, or in a live server for the game's owner (game.CreatorId).
 -- A TextChatCommand runs on the server and works from the phone chat too; it is never shown to others.
@@ -19,6 +20,7 @@ local Net = require(Shared.Net)
 local Data = require(script.Parent.Data)
 local Goals = require(script.Parent.Goals)
 local Eggs = require(script.Parent.Eggs)
+local Nests = require(script.Parent.Nests)
 local Pets = require(script.Parent.Pets)
 local Plots = require(script.Parent.Plots)
 local Shop = require(script.Parent.Shop)
@@ -150,6 +152,22 @@ commands["/pets"] = function(player, arg)
 	Data.refreshPets(player)
 	Pets.refresh(player)
 	Goals.toast(player, `🐾 +{n} {Config.EGGS[egg].name} pets`, INFO)
+end
+
+local FLOORS: { [string]: boolean } = { common = true, rare = true, epic = true }
+commands["/egg"] = function(player, arg)
+	local floor = string.lower(arg or "")
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not FLOORS[floor] or not root then
+		Goals.toast(player, "Use: /egg common | rare | epic")
+		return
+	end
+	if not Nests.forceFloor(root.Position, floor) then
+		Goals.toast(player, "No free badger nest found")
+		return
+	end
+	Goals.toast(player, `🥚 The nearest badger nest has a {floor} egg now`, INFO)
 end
 
 commands["/soundtest"] = function(player) Net.get("SoundTest"):FireClient(player) end

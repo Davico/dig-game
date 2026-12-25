@@ -53,6 +53,13 @@ for _, sc in screens do
 				if t.x < w / 2 or t.x + t.w > w or t.y < 0 then error(`TRAP at {t.x},{t.y} is off its place`) end
 				if t.w < 60 then error(`TRAP too small: {t.w}`) end
 				if s.maxToasts < 1 then error("no room for a message") end
+				-- the hole replay: big enough to see, in the middle band over the toasts, clear of everything else
+				local r = s.replay
+				if r.w < 100 then error(`hole replay too small: {r.w}`) end
+				if r.y + r.h > h * 0.6 then error("hole replay reaches the bottom 40%") end
+				for k, o in rects do
+					if k ~= "toasts" and overlap(r, o) then error(`hole replay overlaps {k}`) end
+				end
 			end
 		end)
 		end

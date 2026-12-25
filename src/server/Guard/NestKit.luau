@@ -36,6 +36,9 @@ export type Kit = {
 	-- a short message; replace: it takes the place of the ones on screen (one message at a time during a chase)
 	toast: (Player, string, Color3?, boolean?) -> (),
 	firstEgg: (Player) -> boolean, -- has not hatched any egg yet
+	eggsHome: (Player) -> number, -- eggs brought home so far (hatched + in the incubators)
+	tipSeen: (Player, string) -> boolean, -- this tip was shown once already (saved)
+	markTip: (Player, string) -> (), -- remember that this tip was shown
 	isAir: CellPath.IsAir,
 	-- the "chase home" probe (Config.CHASE_HOME)
 	isLadder: (x: number, y: number, z: number) -> boolean, -- a ladder stands in this field cell

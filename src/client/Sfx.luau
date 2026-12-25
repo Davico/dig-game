@@ -4,6 +4,7 @@
 -- all of them go through one SoundGroup at Config.SFX_VOLUME, so the sound button can mute everything at once.
 -- World sounds farther than Config.FX.soundRadius from the camera are not played at all.
 -- A name with `cut` fades out its other voices when a new one starts, so long hits do not pile up.
+-- A name with `slide` slides its pitch (a slide whistle).
 local ContentProvider = game:GetService("ContentProvider")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
@@ -27,6 +28,7 @@ type Voices = { list: { Sound }, next: number }
 local flat: { [string]: Voices } = {} -- 2D
 local placed: { [string]: Voices } = {} -- 3D, each Sound in its own Attachment
 local fading: { [Sound]: Tween } = {}
+local sliding: { [Sound]: Tween } = {}
 
 local function newSound(name: string, id: string, parent: Instance): Sound
 	local s = Instance.new("Sound")
@@ -104,8 +106,16 @@ function Sfx.play(name: string, opts: PlayOpts?)
 	s.Volume = def.volume * (o.volume or 1)
 	s.PlaybackSpeed = (def.pitch or 1) * (o.pitch or 1)
 	s.TimePosition = 0
+	local slide = sliding[s]
+	if slide then slide:Cancel() end
+	sliding[s] = nil
 	s:Play()
 	if def.cut then cutOthers(vs, s, def.cut) end
+	if def.slide then
+		local t = TweenService:Create(s, TweenInfo.new(def.slideTime or 0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { PlaybackSpeed = s.PlaybackSpeed * def.slide })
+		sliding[s] = t
+		t:Play()
+	end
 end
 
 -- a looping sound; stop() ends it, setVolume(k) plays it at k x its Config volume (0..1: quieter)

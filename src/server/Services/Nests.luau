@@ -19,6 +19,7 @@ local Guard = script.Parent.Parent.Guard
 local NestKit = require(Guard.NestKit)
 local EchoRules = require(Guard.EchoRules)
 local HomeChase = require(Guard.HomeChase)
+local HomeChaseRules = require(Guard.HomeChaseRules)
 
 local GUARDS: { [string]: NestKit.Guard } = {
 	badger = require(Guard.Badger) :: NestKit.Guard,
@@ -166,6 +167,21 @@ local kit: NestKit.Kit = {
 		local d = Data.get(player)
 		return d ~= nil and d.hatched == 0
 	end,
+	eggsHome = function(player: Player): number
+		local d = Data.get(player)
+		if not d then return 0 end
+		local n = d.hatched
+		for _ in d.incubators do n += 1 end
+		return n
+	end,
+	tipSeen = function(player: Player, name: string): boolean
+		local d = Data.get(player)
+		return d == nil or d.tips[name] == true
+	end,
+	markTip = function(player: Player, name: string)
+		local d = Data.get(player)
+		if d then d.tips[name] = true end
+	end,
 	isAir = Dig.isAir,
 	isLadder = Dig.isLadder,
 	onOwnPlot = function(player: Player): boolean
@@ -205,8 +221,8 @@ local function showFloor(n: Nest, on: boolean)
 	v.outline.Enabled = on
 end
 
--- a new egg: a new floor
-local function rollFloor(n: Nest)
+-- show this floor over the nest: "🦡🦡 💎 Rare+" (one badger per level: how hard the chase is)
+local function setFloor(n: Nest, floor: string)
 	if not hasFloor(n) then return end
 	local v = floorViews[n]
 	if not v then
@@ -227,18 +243,40 @@ local function rollFloor(n: Nest)
 		floorViews[n] = v
 	end
 	local view = v :: FloorView
-	local floor = EggFloor.pick(Config.CHASE_HOME.tierWeights, math.random())
 	local color = Color3.new(1, 1, 1)
 	for _, r in Config.RARITIES do
 		if r.id == floor then color = r.color end
 	end
 	n.folder:SetAttribute("Floor", floor)
-	view.text.Text = EggFloor.label(Config.RARITIES :: any, floor)
+	view.text.Text = HomeChaseRules.badgers(Config.CHASE_HOME, floor) .. " " .. EggFloor.label(Config.RARITIES :: any, floor)
 	view.text.TextColor3 = color
 	view.light.Color = color
 	view.light.Brightness = FLOOR_LIGHT[floor] or 0.4
 	view.outline.FillColor = color
 	view.outline.OutlineColor = color
+end
+
+-- a new egg: a new floor
+local function rollFloor(n: Nest)
+	if hasFloor(n) then setFloor(n, EggFloor.pick(Config.CHASE_HOME.tierWeights, math.random())) end
+end
+
+-- the dev command /egg rare: the nearest badger nest to a point gets this floor and its egg back. false: no such nest
+function Nests.forceFloor(at: Vector3, floor: string): boolean
+	local best: Nest? = nil
+	for _, n in nests do
+		if hasFloor(n) and not n.busy and (not best or (n.center - at).Magnitude < ((best :: Nest).center - at).Magnitude) then best = n end
+	end
+	if not best then return false end
+	local n = best :: Nest
+	setFloor(n, floor)
+	local carried = false
+	for p, t in thefts do
+		if t.nest == n and theftOf(p) then carried = true end
+	end
+	if not n.present and not carried then Nests.setEggVisible(n, true) end
+	n.respawnAt = 0
+	return true
 end
 
 function Nests.setEggVisible(n: Nest, on: boolean)

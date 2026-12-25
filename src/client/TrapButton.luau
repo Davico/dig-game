@@ -3,6 +3,8 @@
 -- (the F key on a computer). One press digs the floor block you just ran over (the server picks it, never the one under
 -- your feet), and the badger falls into it. It recharges in Config.CHASE_HOME.trapCooldown seconds: the dark part
 -- shrinks away. Grey where nothing can be dug (off the field's grass and dirt). Layout places it.
+-- The first chases' tip (the player's "Tip" attribute is "trap": the badger is close behind): the button breathes
+-- bigger and smaller and "TAP! 🕳️" shows over it, until it has been seen once (the server remembers).
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -12,6 +14,7 @@ local Config = require(Shared.Config)
 local Grid = require(Shared.Grid)
 local Net = require(Shared.Net)
 local TrapRules = require(Shared.TrapRules)
+local WowRules = require(script.Parent.ChaseWowRules)
 local Layout = require(script.Parent.Layout)
 local DigFx = require(script.Parent.DigFx)
 local Sfx = require(script.Parent.Sfx)
@@ -23,6 +26,8 @@ local GREY = Color3.fromRGB(130, 130, 130)
 
 local button: TextButton
 local shade: Frame
+local hint: TextLabel
+local hintAt = 0
 local scale: UIScale
 local readyAt = 0
 local cooldown = Config.CHASE_HOME.trapCooldown
@@ -103,6 +108,26 @@ function TrapButton.start(gui: ScreenGui, onVisible: () -> ())
 	shade.ZIndex = 2
 	shade.Parent = gui -- placed over the button in TrapButton.apply (the button's padding would shrink it)
 
+	-- the tip over the button
+	hint = Instance.new("TextLabel")
+	hint.Name = "TrapTip"
+	hint.BackgroundTransparency = 1
+	hint.Font = Enum.Font.FredokaOne
+	hint.Text = "TAP! 🕳️"
+	hint.TextColor3 = Color3.fromRGB(255, 235, 120)
+	hint.TextStrokeColor3 = Color3.fromRGB(60, 30, 10)
+	hint.TextStrokeTransparency = 0.1
+	hint.TextScaled = true
+	hint.Visible = false
+	hint.Parent = gui
+	local function onTip()
+		local on = player:GetAttribute("Tip") == "trap"
+		if on and not hint.Visible then hintAt = os.clock() end
+		hint.Visible = on
+		if not on then scale.Scale = 1 end
+	end
+	player:GetAttributeChangedSignal("Tip"):Connect(onTip)
+
 	button.Activated:Connect(press)
 	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
 		if not processed and input.KeyCode == Enum.KeyCode.F then press() end
@@ -135,6 +160,7 @@ function TrapButton.start(gui: ScreenGui, onVisible: () -> ())
 		local k = TrapRules.charging(readyAt, cooldown, os.clock())
 		shade.Size = UDim2.fromOffset(button.AbsoluteSize.X, button.AbsoluteSize.Y * k)
 		local ok = usable()
+		if hint.Visible then scale.Scale = WowRules.pulse(os.clock() - hintAt) end
 		button.BackgroundColor3 = if ok then READY else GREY
 		button.TextTransparency = if ok and k == 0 then 0 else 0.35
 	end)
@@ -147,6 +173,11 @@ function TrapButton.apply(s: Layout.Sizes)
 	cap.Parent = button
 	shade.AnchorPoint = Vector2.new(0, 1)
 	shade.Position = UDim2.fromOffset(s.trap.x, s.trap.y + s.trap.h)
+	-- the tip: just left of the button (above it is the player list, and the toasts end over it)
+	local hw, hh = s.trap.w * 1.4, s.trap.h * 0.5
+	hint.TextXAlignment = Enum.TextXAlignment.Right
+	hint.Position = UDim2.fromOffset(s.trap.x - hw - 8, s.trap.y + (s.trap.h - hh) / 2)
+	hint.Size = UDim2.fromOffset(hw, hh)
 	local c = shade:FindFirstChildOfClass("UICorner") or Instance.new("UICorner")
 	c.CornerRadius = UDim.new(0.5, 0)
 	c.Parent = shade

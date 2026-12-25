@@ -3,8 +3,10 @@
 -- (the server only moves it and sets states; Guard/HomeChase):
 --   trapped: it flails two paws over its head, dust puffs, stars circle, then it peeks out of the hole
 --   dizzy: stars circle its swaying head; gloat: a happy hop
---   windup: a red line on the ground from the badger through you and on, the exact path of its charge. The bright
---     part grows to the end in the warning's 0.8 s (ChasePressure also makes the screen's edges glow stronger)
+--   shout ("MY EGG!"): it jumps up out of its bed with a puff of dust
+--   windup: a red band on the ground from the badger through you and on, the exact path of its charge, as wide as its
+--     touch (2 x Config.CHASE_HOME.reach): outside the band it cannot touch you. The bright part grows to the end in
+--     the warning's 0.8 s (ChasePressure also makes the screen's edges glow stronger)
 --   burrow/home: it sinks into the ground with dust; rumble: a dirt mound shakes behind you ("RumbleAt");
 --   pop: it comes up out of the ground there; emerge: it comes up in its nest
 -- Poses come from BadgerFxRules and go on top of GuardView's smoothing. Phones get fewer dust cubes (DigFx.puff).
@@ -17,6 +19,7 @@ local DigFx = require(script.Parent.DigFx)
 
 local BadgerFx = {}
 local cfg = Config.CHASE_HOME
+local BAND = cfg.reach * 2 -- the band is exactly as wide as its touch
 local fx = workspace:WaitForChild("FX")
 local LINE_RED = Color3.fromRGB(255, 60, 50)
 local DIRT = Config.LAYERS[2].color
@@ -76,6 +79,12 @@ local function star(parent: Instance): Part
 	return p
 end
 
+-- this chase's times (the nest's "Level" attribute: easy, common, rare, epic)
+local function timing(n: Nest): Rules.Cfg
+	local level = n.folder:GetAttribute("Level") :: string?
+	return Rules.timing(cfg, cfg.levels[level or "common"] or cfg.levels.common)
+end
+
 -- the badger's state changed
 local function onState(n: Nest)
 	local state = n.folder:GetAttribute("Badger") :: string?
@@ -85,13 +94,14 @@ local function onState(n: Nest)
 	local count = Rules.puff(state)
 	if root and count > 0 then DigFx.puff(root.Position - Vector3.new(0, 1, 0), count) end
 	if root then
-		local pose = Rules.pose(cfg, state, 0)
-		local active = state ~= nil and (pose.y ~= 0 or state == "trapped" or state == "dizzy" or state == "gloat" or state == "windup" or state == "burrow" or state == "home" or state == "pop" or state == "emerge")
+		local tm = timing(n)
+		local pose = Rules.pose(tm, state, 0)
+		local active = state ~= nil and (pose.y ~= 0 or state == "shout" or state == "trapped" or state == "dizzy" or state == "gloat" or state == "windup" or state == "burrow" or state == "home" or state == "pop" or state == "emerge")
 		if active then
 			local started = n.since
 			local s = state
 			GuardView.setPose(root, function(): CFrame
-				local p = Rules.pose(cfg, s, os.clock() - started)
+				local p = Rules.pose(tm, s, os.clock() - started)
 				return CFrame.new(0, p.y, 0) * CFrame.Angles(p.pitch, 0, p.roll)
 			end)
 		else
@@ -104,7 +114,8 @@ local function step(n: Nest, now: number)
 	local root = rootOf(n)
 	local state = n.state
 	local t = now - n.since
-	local pose = Rules.pose(cfg, state, t)
+	local tm = timing(n)
+	local pose = Rules.pose(tm, state, t)
 	-- paws flailing over its head
 	if root and pose.paws > 0 then
 		if #n.paws == 0 then
@@ -141,11 +152,11 @@ local function step(n: Nest, now: number)
 	local to = n.folder:GetAttribute("ChargeTo") :: Vector3?
 	if state == "windup" and from and to and (to - from).Magnitude > 0.5 then
 		if not n.line then
-			local line = quiet(Vector3.new(1.4, 0.12, 1), LINE_RED, fx)
+			local line = quiet(Vector3.new(BAND, 0.12, 1), LINE_RED, fx)
 			line.Material = Enum.Material.Neon
 			line.Transparency = 0.55
 			n.line = line
-			local fill = quiet(Vector3.new(0.7, 0.16, 1), LINE_RED, fx)
+			local fill = quiet(Vector3.new(BAND * 0.5, 0.16, 1), LINE_RED, fx)
 			fill.Material = Enum.Material.Neon
 			fill.Transparency = 0.1
 			n.fill = fill
@@ -153,10 +164,10 @@ local function step(n: Nest, now: number)
 		local len = (to - from).Magnitude
 		local up = Vector3.new(0, 0.1, 0)
 		local line, fill = n.line :: Part, n.fill :: Part
-		line.Size = Vector3.new(1.4, 0.12, len)
+		line.Size = Vector3.new(BAND, 0.12, len)
 		line.CFrame = CFrame.lookAt((from + to) / 2 + up, to + up)
-		local k = math.max(0.05, Rules.lineFill(cfg, t))
-		fill.Size = Vector3.new(0.7, 0.16, len * k)
+		local k = math.max(0.05, Rules.lineFill(tm, t))
+		fill.Size = Vector3.new(BAND * 0.5, 0.16, len * k)
 		local dir = (to - from).Unit
 		local mid = from + dir * (len * k / 2)
 		fill.CFrame = CFrame.lookAt(mid + up, mid + dir + up)

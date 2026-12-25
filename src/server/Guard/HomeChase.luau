@@ -7,8 +7,12 @@
 --   on the surface it may charge: it stops, a red line on the ground shows the exact path, then it runs straight.
 --   you climb a ladder: it burrows. You are out: the ground rumbles behind you, it pops out at least popBehind studs
 --   behind you, never in front. It does the same when it cannot reach you and gets no closer (it never gets stuck).
---   touches: the first one = you stumble, the egg stays; the second one = the egg goes back to its nest.
+--   how hard it is: the chase's level (HomeChaseRules.level: easy for the first eggs, then the egg's rarity floor,
+--   one easier after two lost eggs in a row). easy: a touch only makes you stumble; the others: a touch = the egg goes
+--   back. rare / epic: after a hole or a miss it burrows and pops out behind you again (the nest's "Level" attribute).
 --   your plot = SAFE! It burrows at the edge and comes up in its nest; it never walks back.
+--   the first chases teach: the player's "Tip" attribute is "trap" (the badger is close: TAP the TRAP button) or
+--   "dodge" (the first charge: step aside), each only until the player has seen it once (saved).
 -- Its state is the nest's "Badger" attribute (clients play sounds and the funny bits from it, client/BadgerFx):
 --   shout, chase, windup (+ "ChargeFrom"/"ChargeTo"), charge, dizzy, trapped, gloat, wait (at another player's plot),
 --   burrow, under, rumble (+ "RumbleAt"), pop, home, emerge
@@ -22,6 +26,7 @@ local ChaseRules = require(script.Parent.ChaseRules)
 local Rules = require(script.Parent.HomeChaseRules)
 local SurfaceMap = require(script.Parent.SurfaceMap)
 local NestKit = require(script.Parent.NestKit)
+local TrapRules = require(Shared.TrapRules)
 
 -- what HomeChase may do to the badger's model (Guard/Badger builds it)
 export type Look = {
@@ -34,12 +39,14 @@ type Chase = {
 	target: Player,
 	traps: { [number]: boolean }, -- field cells (Grid.key) it cannot see; each works once
 	trail: { Vector3 }, -- the last floor cells the target walked over (the TRAP button digs one of them)
+	dug: boolean, -- the target made a trap this chase (the TRAP tip is done)
 }
 
 local HomeChase = {}
 local K: NestKit.Kit
 local base: SurfaceMap.Map
 local active: { [Player]: Chase } = {}
+local losses: { [Player]: number } = {} -- eggs lost in chases in a row (two make the next chase one level easier)
 local ready = false
 
 local RED = Color3.fromRGB(255, 80, 60)
@@ -48,7 +55,9 @@ local TRAIL = 8 -- floor cells remembered per chase
 local POP_SEARCH = 8 -- moves from the player where it may pop out
 local TRAP_NEAR = 1.8 -- studs from a trap's center (sideways) where it falls in
 local HIDE = 60 -- studs under its bed while it is under the ground (out of sight, nothing to bump into)
+-- why the egg went back, and what to try next time (one message)
 local TIP = "Egg went back! 🥚 Tip: dig a hole behind you! 🕳️"
+local CHARGE_TIP = "Egg went back! 🥚 Tip: step out of the red line! ↔️"
 
 local function floorOf(c: Vector3): Vector3
 	return Grid.toWorld(c.X, c.Y, c.Z) - Vector3.new(0, Config.BLOCK / 2, 0)
@@ -66,7 +75,10 @@ function HomeChase.init(kit: NestKit.Kit)
 	-- a floor block broken by the player it chases (by the shovel or the TRAP button) becomes a trap
 	kit.onBreak(function(player: Player, ix: number, iy: number, iz: number)
 		local c = active[player]
-		if c and (iy == 0 or kit.isAir(ix, iy - 1, iz)) then c.traps[Grid.key(ix, iy, iz)] = true end
+		if c and (iy == 0 or kit.isAir(ix, iy - 1, iz)) then
+			c.traps[Grid.key(ix, iy, iz)] = true
+			c.dug = true
+		end
 	end)
 end
 
@@ -96,7 +108,7 @@ function HomeChase.run(n: NestKit.Nest, look: Look, walker: Walker.Walker, targe
 	if theft then theft.chased = true end
 	local takenAt = if theft then theft.at else os.clock()
 	K.chasedBy[target] = n
-	local c: Chase = { target = target, traps = {}, trail = {} }
+	local c: Chase = { target = target, traps = {}, trail = {}, dug = false }
 	active[target] = c
 	local function isAir(x: number, y: number, z: number): boolean
 		if Grid.inField(x, y, z) and c.traps[Grid.key(x, y, z)] then return false end
@@ -107,10 +119,18 @@ function HomeChase.run(n: NestKit.Nest, look: Look, walker: Walker.Walker, targe
 	target:SetAttribute("Chased", "badger") -- the goal bar says RUN HOME, digging the floor is instant
 	target:SetAttribute("ChasedBy", n.folder.Name) -- clients feel how close it is (ChasePressure)
 	local char = target.Character
-	local firstEgg = K.firstEgg(target)
 	local tier = n.folder:GetAttribute("Floor") :: string? -- the rarity floor shown over the nest
+	local level = Rules.level(cfg, tier, K.eggsHome(target), losses[target] or 0)
+	local lv = Rules.def(cfg, level)
 	local st = Rules.new()
 	local folder = n.folder
+	folder:SetAttribute("Level", level) -- clients time the funny bits by it (BadgerFx)
+	local tipShown: { [string]: boolean } = {}
+	local function tip(name: string?)
+		if target:GetAttribute("Tip") ~= name then target:SetAttribute("Tip", name) end
+		if name then tipShown[name] = true end
+	end
+	local touchHeight, touchBelow = Config.BADGER.catchHeight, Config.BADGER.catchBelow
 
 	local mode = "shout"
 	local modeEnd = takenAt + cfg.runAt
@@ -122,6 +142,7 @@ function HomeChase.run(n: NestKit.Nest, look: Look, walker: Walker.Walker, targe
 	local spot: Vector3? = nil
 	local nextSpot = 0
 	local why = "abort"
+	local lostBy = "chase" -- what touched you last: a run ("chase") or a charge
 
 	local function state(s: string, bubble: string?, color: Color3?)
 		folder:SetAttribute("Badger", s)
@@ -137,8 +158,12 @@ function HomeChase.run(n: NestKit.Nest, look: Look, walker: Walker.Walker, targe
 		bestDist, progressAt = math.huge, os.clock()
 	end
 	local function startBurrow()
-		set("burrow", cfg.burrowTime)
+		set("burrow", lv.burrow)
 		state("burrow", "")
+	end
+	-- after a hole or a miss: it comes back (burrows, pops out behind you) or runs after you from where it is
+	local function recover()
+		if Rules.after(cfg, level) == "burrow" then startBurrow() else toChase() end
 	end
 	-- the cell under it is a trap: fall in
 	local function checkTrap(): boolean
@@ -148,21 +173,23 @@ function HomeChase.run(n: NestKit.Nest, look: Look, walker: Walker.Walker, targe
 		if not c.traps[k] then return false end
 		if flat(floorOf(below) - walker.pos).Magnitude > TRAP_NEAR then return false end
 		c.traps[k] = nil -- used: a real hole for it from now on
+		Rules.trapped(st, mode == "charge") -- a hole uses up a charge
 		Walker.drop(walker)
-		set("trapped", cfg.trapDizzy)
+		set("trapped", lv.trapped)
 		state("trapped", "")
 		K.toast(target, "GOT HIM! 🕳️", GREEN, true)
 		return true
 	end
 	-- it touched the target: stumble, or the egg goes back
 	local function touch(now: number): boolean
-		local what = Rules.touch(cfg, st, now)
+		local what = Rules.touch(cfg, level, st, now)
 		if what == "stumble" then
 			K.stumble(target, walker.pos)
-			K.toast(target, "Oops! 😵 Once more and the egg goes back!", Color3.fromRGB(255, 200, 120), true)
+			K.toast(target, "Oops! 😵 Keep running! 🏃", Color3.fromRGB(255, 200, 120), true)
 			set("gloat", cfg.touchPause)
 			state("gloat", "HA! 😆", Color3.fromRGB(255, 230, 120))
 		elseif what == "lost" then
+			lostBy = mode
 			return true
 		end
 		return false
@@ -249,7 +276,7 @@ function HomeChase.run(n: NestKit.Nest, look: Look, walker: Walker.Walker, targe
 				if mode == "chase" then
 					-- no way to you and no closer for a while: burrow and pop out behind you
 					if reached or gap < bestDist - 0.5 then bestDist, progressAt = gap, now end
-					local len = if Rules.chargeReady(cfg, st, gap, onSurface, firstEgg)
+					local len = if Rules.chargeReady(cfg, level, st, gap, onSurface, now)
 						then Rules.chargeLength(cfg, gap, SurfaceMap.room(isAir, walker.pos, flat(at - walker.pos).Unit, cfg.chargeDist))
 						else nil
 					if not reached and now - progressAt >= cfg.stuckTime then
@@ -263,9 +290,14 @@ function HomeChase.run(n: NestKit.Nest, look: Look, walker: Walker.Walker, targe
 						Walker.face(walker, chargeTo)
 						set("windup", cfg.windup)
 						state("windup", "❗❗", RED)
+						if not K.tipSeen(target, "dodge") then tip("dodge") end -- the first charge: step aside!
 					else
-						Walker.step(walker, dt, Rules.speed(cfg, if here.Y < 0 then "surface" else "tunnel", tier, firstEgg))
+						Walker.step(walker, dt, Rules.speed(cfg, if here.Y < 0 then "surface" else "tunnel", level))
 						canTouch = not checkTrap()
+						-- the first chases: it is close behind you on the field: TAP the TRAP button
+						local trapTip = not c.dug and not K.tipSeen(target, "trap") and here.Y < 0 and gap <= cfg.tipNear
+							and TrapRules.canTrapAt(at)
+						tip(if trapTip then "trap" else nil)
 					end
 				end
 			end
@@ -274,21 +306,24 @@ function HomeChase.run(n: NestKit.Nest, look: Look, walker: Walker.Walker, targe
 				Walker.follow(walker, { chargeTo })
 				set("charge", 0)
 				state("charge", "❗", RED)
+				tip(nil)
 			end
 		elseif mode == "charge" then
 			Walker.step(walker, dt, cfg.chargeSpeed)
 			if not checkTrap() then
 				canTouch = true
 				if Walker.done(walker) then
-					set("dizzy", cfg.missDizzy) -- it missed you
+					set("dizzy", lv.dizzy) -- it missed you
 					state("dizzy", "😵", Color3.fromRGB(255, 230, 120))
 					canTouch = false
 				end
 			end
 		elseif mode == "trapped" then
 			Walker.step(walker, dt, Config.GUARD.fallSpeed) -- finish the fall; it climbs out on its next path
-			if now >= modeEnd then toChase() end
-		elseif mode == "dizzy" or mode == "gloat" or mode == "pop" then
+			if now >= modeEnd then recover() end -- (or burrows from the hole)
+		elseif mode == "dizzy" then
+			if now >= modeEnd then recover() end
+		elseif mode == "gloat" or mode == "pop" then
 			if now >= modeEnd then toChase() end
 		elseif mode == "burrow" then
 			if now >= modeEnd then
@@ -297,11 +332,13 @@ function HomeChase.run(n: NestKit.Nest, look: Look, walker: Walker.Walker, targe
 				state("under", "")
 			end
 		elseif mode == "under" or mode == "rumble" then
-			-- wait under the ground until you stand on something (off the ladder); the mound follows behind you
-			if mode == "under" and not onLadder and not safe and SurfaceMap.stands(isAir, cell.X, cell.Y, cell.Z) then
+			-- wait under the ground until you are at the top of the ladder or stand on something; the mound follows
+			-- behind you and it pops out once you are off the ladder
+			local nearTop = onLadder and cell.Y <= 0
+			if mode == "under" and not safe and (nearTop or (not onLadder and SurfaceMap.stands(isAir, cell.X, cell.Y, cell.Z))) then
 				spot = pickSpot(at)
 				if spot then
-					set("rumble", cfg.rumble)
+					set("rumble", lv.rumble)
 					folder:SetAttribute("RumbleAt", spot)
 					state("rumble", "")
 					nextSpot = now + 0.1
@@ -315,7 +352,7 @@ function HomeChase.run(n: NestKit.Nest, look: Look, walker: Walker.Walker, targe
 						folder:SetAttribute("RumbleAt", s)
 					end
 				end
-				if now >= modeEnd then
+				if now >= modeEnd and not onLadder then
 					local s = spot :: Vector3
 					if flat(s - at).Magnitude >= cfg.popBehind - 0.5 then
 						local look2 = flat(at - s)
@@ -333,7 +370,8 @@ function HomeChase.run(n: NestKit.Nest, look: Look, walker: Walker.Walker, targe
 			end
 		end
 
-		if canTouch and not safe and ChaseRules.caught(Config.BADGER, walker.pos, at) and touch(now) then
+		if mode ~= "chase" and target:GetAttribute("Tip") == "trap" then tip(nil) end -- only while it runs at you
+		if canTouch and not safe and Rules.touching(cfg, walker.pos, at, touchHeight, touchBelow) and touch(now) then
 			why = "lost"
 			break
 		end
@@ -345,6 +383,15 @@ function HomeChase.run(n: NestKit.Nest, look: Look, walker: Walker.Walker, targe
 	if target.Parent then
 		target:SetAttribute("Chased", nil)
 		target:SetAttribute("ChasedBy", nil)
+		tip(nil)
+		for name in tipShown do K.markTip(target, name) end -- each tip only until it was seen once
+		if why == "lost" then
+			losses[target] = (losses[target] or 0) + 1
+		elseif why == "home" or why == "time" then
+			losses[target] = 0
+		end
+	else
+		losses[target] = nil
 	end
 	folder:SetAttribute("ChargeFrom", nil)
 	folder:SetAttribute("ChargeTo", nil)
@@ -352,7 +399,7 @@ function HomeChase.run(n: NestKit.Nest, look: Look, walker: Walker.Walker, targe
 	look.angry(false)
 	look.bubble("")
 	if why == "lost" then
-		K.bonk(target, walker.pos, n, TIP, "caught")
+		K.bonk(target, walker.pos, n, if lostBy == "charge" then CHARGE_TIP else TIP, "caught")
 	elseif why == "time" then
 		K.toast(target, "You escaped! 🎉", GREEN, true)
 	end

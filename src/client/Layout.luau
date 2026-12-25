@@ -5,6 +5,8 @@
 --   middle band: the goal bar and toasts, centered between the two
 --   bottom: empty on purpose (joystick left, jump right, tool bar in the middle)
 --   the TRAP button (only during a badger chase in the "chase home" probe): right, just above the jump button
+--   the hole replay (1-2 s while the badger falls into your hole): middle band, under the goal bar, over the toasts
+--     (it says "GOT HIM!" itself); never into the bottom 40%
 
 export type Rect = { x: number, y: number, w: number, h: number }
 export type Sizes = {
@@ -31,6 +33,7 @@ export type Sizes = {
 	maxToasts: number,
 	trap: Rect, -- the TRAP button (square)
 	trapText: number,
+	replay: Rect, -- the hole replay window (square)
 }
 
 local Layout = {}
@@ -87,6 +90,9 @@ function Layout.compute(size: Vector2, phone: boolean, listOpen: boolean, trapOn
 	local listTop = m + listButton + 4
 	local listMaxH = if trapOn then math.max(0, trap.y - m - listTop) else math.huge
 	local toasts = { x = goal.x, y = toastY, w = goalW, h = maxToasts * (toastH + 6) }
+	-- the hole replay: centered under the goal bar, never into the bottom 40% (the joystick)
+	local replaySide = math.max(0, math.min(if phone then 150 else 240, goalW, size.Y * 0.6 - toastY))
+	local replay = { x = goal.x + (goalW - replaySide) / 2, y = toastY, w = replaySide, h = replaySide }
 
 	return {
 		phone = phone,
@@ -112,6 +118,7 @@ function Layout.compute(size: Vector2, phone: boolean, listOpen: boolean, trapOn
 		maxToasts = maxToasts,
 		trap = trap,
 		trapText = if phone then 18 else 26,
+		replay = replay,
 	}
 end
 

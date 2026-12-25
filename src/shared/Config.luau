@@ -102,35 +102,50 @@ Config.PETS = {
 
 -- PROBE "chase home" (the badger and Meadow Eggs only; the mole and Echo stay as they are). on = false: all as before.
 -- Taking a badger's egg starts a chase to the border of your plot. Plots are safe: it never steps on one.
+-- The lazy player test (CLAUDE.md): running straight home without a trick loses the egg, except on the first eggs.
 --   shout: seconds after the theft until "MY EGG! ❗"; runAt: it starts running (at most 1 s after the theft)
 --   maxChase: it gives up after this long whatever happens (nothing can keep it stuck)
---   tunnel/surface: its speed in studs/s (CARRY_SPEED is 12: always a bit slower than you); firstEggScale: on the
---     very first egg (nothing hatched yet) it runs this much slower and never charges
---   tierSpeed: rarer eggs (the floor shown over the nest) make it a little faster, never faster than you
---   charge (on the surface only): it stops for windup seconds (a red line on the ground shows the exact path), then
---     runs straight at chargeSpeed. It starts when you are chargeMin..chargeMax studs away; the line goes through you
---     and overshoot studs past you (at most chargeDist, never onto a plot). charges: at most this many per chase,
---     and none after it touched you. A miss: missDizzy seconds of ⭐
---   trap: a floor block the carrier breaks during the chase. It cannot see it, falls in, is dizzy trapDizzy seconds,
---     then climbs out (1 block). Each trap works once. trapCooldown: seconds between two TRAP button presses
---   touches: the first one = you stumble (stumble seconds without walking, the egg stays), it stops touchPause
---     seconds to gloat, and protect seconds no touch counts. The second one = the egg goes back to its nest
---   ladders: it never climbs. When you go up a ladder it burrows (burrowTime), and when you are out it rumbles
---     under the ground (rumble seconds: a mound follows popBehind studs behind you, never in front), then pops out
---     there (popTime)
+--   tunnel/surface: its speed in studs/s, times the level's speed (CARRY_SPEED is 12: always a bit slower than you)
+--   charge (on the surface only): it stops for windup seconds (a red band on the ground shows the exact path, 2 x reach
+--     wide, and the charge sound plays), then runs straight at chargeSpeed. It starts when you are chargeMin..chargeMax
+--     studs away; the band goes through you and overshoot studs past you (at most chargeDist, never onto a plot).
+--     Never while the protection after a touch lasts. reach: studs sideways from its middle that count as a touch
+--   trap: a floor block the carrier breaks during the chase. It cannot see it, falls in, is dizzy for the level's
+--     trapped seconds, then climbs out (1 block), or burrows (levels that come back). Each trap works once and uses up one charge.
+--     trapCooldown: seconds between two TRAP button presses
+--   a touch: on easy you stumble (stumble seconds without walking, the egg stays), it stops touchPause seconds to
+--     gloat, and protect seconds nothing counts. On the other levels the egg goes back to its nest
+--   ladders: it never climbs. When you go up a ladder it burrows (the level's burrow seconds), and when you are out it rumbles
+--     under the ground (the level's rumble seconds: a mound follows popBehind studs behind you, never in front), then
+--     pops out there (popTime)
 --   stuckTime: it cannot reach you and gets no closer for this long: it burrows and pops out behind you
 --   homeBurrow: at the end it burrows at the plot's edge and comes up in its nest (it never walks back)
 --   tierWeights: how often a nest shows Common+, Rare+ or Epic+ (the pet inside is rolled at hatching, at least that)
+--   levels (Guard/HomeChaseRules): easy for the first easyEggs eggs brought home, then the egg's rarity floor picks
+--     common / rare / epic; after loseStreak eggs lost in a row the next chase is one level easier.
+--     speed: x tunnel/surface; charges: at most per chase; keepEgg: a touch only makes you stumble; comeBack: after a
+--     hole or a miss it burrows and pops out behind you; dizzy: seconds of ⭐ after a miss; burrow, rumble: see ladders;
+--     trapped: seconds in a hole
+--   quake: seconds the ground shakes for the thief at "MY EGG!"; eggJump: seconds the egg flies into the incubator
+--   tipNear: studs from the badger where the first chase's TRAP tip shows
 Config.CHASE_HOME = {
 	on = true,
 	shout = 0.3, runAt = 1.0, maxChase = 30,
-	tunnel = 11, surface = 11, firstEggScale = 0.85,
-	tierSpeed = { common = 1, rare = 1.04, epic = 1.08 } :: { [string]: number },
-	windup = 0.8, chargeSpeed = 45, overshoot = 16, chargeDist = 40, chargeMin = 5, chargeMax = 18, charges = 2, missDizzy = 1.5,
-	trapDizzy = 2, trapCooldown = 4,
+	tunnel = 11, surface = 11,
+	windup = 0.8, chargeSpeed = 50, overshoot = 16, chargeDist = 40, chargeMin = 5, chargeMax = 18, reach = 3,
+	trapCooldown = 4,
 	stumble = 0.6, touchPause = 0.8, protect = 2,
-	burrowTime = 0.5, rumble = 0.6, popBehind = 12, popTime = 0.3, stuckTime = 1.5, homeBurrow = 0.6,
+	popBehind = 9, popTime = 0.2, stuckTime = 1.5, homeBurrow = 0.6,
 	tierWeights = { common = 85, rare = 12, epic = 3 } :: { [string]: number },
+	easyEggs = 2, loseStreak = 2,
+	levelOrder = { "easy", "common", "rare", "epic" },
+	levels = {
+		easy = { speed = 0.85, charges = 1, keepEgg = true, comeBack = false, dizzy = 1.5, burrow = 0.5, rumble = 0.6, trapped = 2 },
+		common = { speed = 1, charges = 1, keepEgg = false, comeBack = false, dizzy = 1.5, burrow = 0.5, rumble = 0.6, trapped = 2 },
+		rare = { speed = 1.04, charges = 2, keepEgg = false, comeBack = true, dizzy = 0.2, burrow = 0.3, rumble = 0.25, trapped = 0.7 },
+		epic = { speed = 1.08, charges = 2, keepEgg = false, comeBack = true, dizzy = 0.1, burrow = 0.25, rumble = 0.2, trapped = 0.6 },
+	} :: { [string]: { speed: number, charges: number, keepEgg: boolean, comeBack: boolean, dizzy: number, burrow: number, rumble: number, trapped: number } },
+	quake = 0.6, eggJump = 0.7, tipNear = 14,
 }
 local PROBE = Config.CHASE_HOME.on
 
@@ -148,15 +163,15 @@ export type NestDef = { kind: string, egg: string, ix: number, iy: number, iz: n
 -- the probe: more badger nests, closer to the surface (some only 2 blocks of roof), spread so that from every plot the
 -- way home is neither very short nor very long (tests/home_chase.spec.luau checks it)
 local BADGER_NESTS: { NestDef } = if PROBE then {
-	{ kind = "badger", egg = "grass", ix = 6, iy = 3, iz = 6 },
-	{ kind = "badger", egg = "grass", ix = 11, iy = 3, iz = 4 },
-	{ kind = "badger", egg = "grass", ix = 17, iy = 4, iz = 5 },
-	{ kind = "badger", egg = "grass", ix = 19, iy = 3, iz = 15 },
-	{ kind = "badger", egg = "grass", ix = 15, iy = 4, iz = 19 },
-	{ kind = "badger", egg = "grass", ix = 6, iy = 3, iz = 18 },
-	{ kind = "badger", egg = "grass", ix = 4, iy = 4, iz = 12 },
-	{ kind = "badger", egg = "grass", ix = 16, iy = 6, iz = 14 },
-	{ kind = "badger", egg = "grass", ix = 7, iy = 6, iz = 8 },
+	{ kind = "badger", egg = "grass", ix = 8, iy = 3, iz = 5 },
+	{ kind = "badger", egg = "grass", ix = 12, iy = 3, iz = 5 },
+	{ kind = "badger", egg = "grass", ix = 15, iy = 6, iz = 8 },
+	{ kind = "badger", egg = "grass", ix = 15, iy = 3, iz = 11 },
+	{ kind = "badger", egg = "grass", ix = 16, iy = 4, iz = 17 },
+	{ kind = "badger", egg = "grass", ix = 6, iy = 3, iz = 17 },
+	{ kind = "badger", egg = "grass", ix = 6, iy = 4, iz = 13 },
+	{ kind = "badger", egg = "grass", ix = 16, iy = 7, iz = 14 },
+	{ kind = "badger", egg = "grass", ix = 7, iy = 6, iz = 9 },
 	{ kind = "badger", egg = "grass", ix = 12, iy = 6, iz = 15 },
 } else {
 	{ kind = "badger", egg = "grass", ix = 4, iy = 4, iz = 4 },
@@ -243,7 +258,8 @@ Config.PLOT_SIZE = 44 -- studs, square
 -- Digging and coins repeat all the time, so they stay quieter than the one-off sounds. Pet income has no sound on purpose.
 Config.SFX_VOLUME = 1.5
 -- loop: plays as a loop (Sfx.loop); /soundtest plays it for a while, then stops it
-export type SoundDef = { id: string, volume: number, pitch: number?, voices: number?, cut: number?, loop: boolean? }
+-- slide: the pitch slides to this many times its start over slideTime seconds (a slide whistle)
+export type SoundDef = { id: string, volume: number, pitch: number?, voices: number?, cut: number?, loop: boolean?, slide: number?, slideTime: number? }
 local REVEAL_JINGLE = "9116421827" -- common, uncommon, rare: one jingle, a little higher per tier; epic and legendary have their own
 Config.SOUNDS = {
 	dig_grass = { id = "9118684997", volume = 0.9, voices = 3 },
@@ -281,6 +297,10 @@ Config.SOUNDS = {
 	badger_fall = { id = "9119198140", volume = 1.2 }, -- falling into a hole
 	badger_dizzy = { id = "9116423788", volume = 1 }, -- stars
 	badger_burrow = { id = "9114083746", volume = 1.1 }, -- digging into the ground
+	-- it falls into your hole: a slide whistle going down. For now the mole's note, high, sliding down (known to load);
+	-- give it its own id when one is picked (search: "slide whistle down", "cartoon fall whistle")
+	badger_whistle = { id = "9120288444", volume = 1.1, pitch = 2, slide = 0.4, slideTime = 0.7 },
+	safe = { id = REVEAL_JINGLE, volume = 1, pitch = 1.2 }, -- home with the egg: SAFE! (the reveal jingle, brighter)
 	-- music only while a guard chases you (ChasePressure, Config.CHASE_MUSIC): quieter than the paws and wings
 	music_badger_chase = { id = "1839444893", volume = 0.5, loop = true },
 	music_echo_chase = { id = "1836102188", volume = 0.5, loop = true },

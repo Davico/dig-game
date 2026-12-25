@@ -1,7 +1,7 @@
 -- source: src/server/Services/Dev.luau
 -- with: src/shared/Config.luau
 -- Dev commands: who may use them, that a reset refreshes everything around the save, and /coins /shovel /crystal /badger
--- /pets /soundtest.
+-- /pets /soundtest /egg.
 local calls: { string } = {}
 local function rec(name) return function() table.insert(calls, name) end end
 local save = { coins = 0, shovel = 1, pets = {}, hatched = 0 }
@@ -12,6 +12,7 @@ local modules = {
 	Pets = { refresh = rec("Pets.refresh") },
 	Plots = { sendHome = rec("Plots.sendHome") },
 	Shop = { refresh = rec("Shop.refresh") },
+	Nests = { forceFloor = function(_, floor) table.insert(calls, "Nests.forceFloor " .. floor) return true end },
 }
 local studio = false
 local Enum = { CreatorType = { User = "User", Group = "Group" } }
@@ -135,6 +136,21 @@ case("/badger: into the nearest badger nest, in the corner away from the badger"
 	local player = { UserId = 5, Character = { FindFirstChild = function() return root end } }
 	Dev.handle(player, "/badger")
 	eq(root.CFrame.Position, v3(first.ix - s.half, first.iy, first.iz - s.half), "teleported")
+	studio = false
+end)
+case("/egg rare: the nearest badger nest gets that floor; a wrong word only shows how to use it", function()
+	studio = true
+	local root = { Position = v3(0, 0, 0) }
+	local player = { UserId = 5, Character = { FindFirstChild = function() return root end } }
+	table.clear(calls)
+	Dev.handle(player, "/egg rare")
+	eq(calls[1], "Nests.forceFloor rare", "rare")
+	table.clear(calls)
+	Dev.handle(player, "/egg EPIC")
+	eq(calls[1], "Nests.forceFloor epic", "epic, any case")
+	table.clear(calls)
+	Dev.handle(player, "/egg gold")
+	eq(table.concat(calls, ","), "Goals.toast", "unknown: only the hint")
 	studio = false
 end)
 finish()

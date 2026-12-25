@@ -165,10 +165,19 @@ local function placeEgg(player: Player)
 		if not d.incubators[tostring(slot)] then
 			d.incubators[tostring(slot)] = { egg = c.egg, started = os.time(), floor = c.floor }
 			carrying[player] = nil
+			local from = (c.model.PrimaryPart :: BasePart).Position
 			c.model:Destroy()
 			setSpeed(player, false)
 			player:SetAttribute("Carrying", nil)
-			refreshIncubator(player, slot)
+			local plot = Plots.get(player)
+			if PROBE and c.nest.def.kind == "badger" and plot then
+				-- SAFE!: the egg jumps from your head into the incubator (the client flies it), then it sits there
+				local to = (plot.incubators[slot].at * CFrame.new(0, 2.6, 0)).Position
+				Net.get("EggHome"):FireClient(player, c.egg, from, to)
+				task.delay(Config.CHASE_HOME.eggJump, refreshIncubator, player, slot)
+			else
+				refreshIncubator(player, slot)
+			end
 			Goals.done(player, 4)
 			if c.egg == "crystal" then Goals.crystalHome(player) end
 			if PROBE and c.nest.def.kind == "badger" then
