@@ -4,6 +4,7 @@
 --   /coins 10000     get coins
 --   /shovel 3        get that shovel (Config.SHOVELS index, 1..4)
 --   /crystal         jump into an Echo chamber (/crystal 2: the second one), in the corner without a bell
+--   /badger          jump into the nearest badger nest, in the corner away from the badger
 --   /pets crystal    get all five pets of an egg (grass, clay, crystal)
 --   /soundtest       play every sound in turn, with its name, id and whether it loaded (SoundTest on the client)
 -- Allowed in Studio, or in a live server for the game's owner (game.CreatorId).
@@ -64,6 +65,22 @@ function Dev.crystalCell(which: number): Vector3?
 	return nil
 end
 
+-- the nearest badger nest to a point: its floor cell in the corner away from the badger (it sleeps in the +x +z corner)
+function Dev.badgerCell(from: Vector3): Vector3?
+	local best: Vector3? = nil
+	local bestD = math.huge
+	for _, d in Config.NESTS do
+		if d.kind == "badger" then
+			local dist = (Grid.toWorld(d.ix, d.iy, d.iz) - from).Magnitude
+			if dist < bestD then
+				local s = Config.NEST_SHAPES.badger
+				best, bestD = Vector3.new(d.ix - s.half, d.iy, d.iz - s.half), dist
+			end
+		end
+	end
+	return best
+end
+
 local commands: { [string]: (Player, string?) -> () } = {}
 
 commands["/resetme"] = function(player) Dev.resetPlayer(player) end
@@ -101,6 +118,18 @@ commands["/crystal"] = function(player, arg)
 	end
 	root.CFrame = CFrame.new(Grid.toWorld(cell.X, cell.Y, cell.Z))
 	Goals.toast(player, "💎 Echo's chamber", INFO)
+end
+
+commands["/badger"] = function(player)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local cell = root and Dev.badgerCell(root.Position)
+	if not root or not cell then
+		Goals.toast(player, "No badger nest found")
+		return
+	end
+	root.CFrame = CFrame.new(Grid.toWorld(cell.X, cell.Y, cell.Z))
+	Goals.toast(player, "🦡 A badger's nest. Shh!", INFO)
 end
 
 commands["/pets"] = function(player, arg)

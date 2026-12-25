@@ -1,6 +1,7 @@
 -- source: src/server/Services/Dev.luau
 -- with: src/shared/Config.luau
--- Dev commands: who may use them, that a reset refreshes everything around the save, and /coins /shovel /crystal /pets /soundtest.
+-- Dev commands: who may use them, that a reset refreshes everything around the save, and /coins /shovel /crystal /badger
+-- /pets /soundtest.
 local calls: { string } = {}
 local function rec(name) return function() table.insert(calls, name) end end
 local save = { coins = 0, shovel = 1, pets = {}, hatched = 0 }
@@ -119,5 +120,21 @@ case("/soundtest: tells only that player's client to run it; refused for others 
 	studio = false
 	table.clear(fired)
 	eq(Dev.handle(other, "/soundtest"), false, "refused"); eq(#fired, 0, "not fired")
+end)
+case("/badger: into the nearest badger nest, in the corner away from the badger", function()
+	local s = Config.NEST_SHAPES.badger
+	for _, d in Config.NESTS do
+		if d.kind == "badger" then
+			eq(Dev.badgerCell(v3(d.ix, d.iy, d.iz)), v3(d.ix - s.half, d.iy, d.iz - s.half), `nest at {d.ix},{d.iz}`)
+		end
+	end
+	studio = true
+	local first
+	for _, d in Config.NESTS do if d.kind == "badger" then first = d break end end
+	local root = { CFrame = nil, Position = v3(first.ix, first.iy - 3, first.iz) }
+	local player = { UserId = 5, Character = { FindFirstChild = function() return root end } }
+	Dev.handle(player, "/badger")
+	eq(root.CFrame.Position, v3(first.ix - s.half, first.iy, first.iz - s.half), "teleported")
+	studio = false
 end)
 finish()
