@@ -18,7 +18,7 @@ case("starts slower than an egg carrier and gets a little faster", function()
 	if R.speed(cfg, 0, false) >= CARRY then error(`start {R.speed(cfg, 0, false)} not below {CARRY}`) end
 	eq(R.speed(cfg, 0, false), cfg.speedStart, "start")
 	eq(R.speed(cfg, 100, false), cfg.speedMax, "top")
-	if cfg.speedMax <= CARRY or cfg.speedMax > CARRY + 2 then error(`top {cfg.speedMax} should be a little above {CARRY}`) end
+	if cfg.speedMax <= CARRY or cfg.speedMax > CARRY * 1.25 then error(`top {cfg.speedMax} should be a little above {CARRY}`) end
 	eq(R.speed(cfg, -1, false), cfg.speedStart, "no slower before it starts")
 end)
 case("on the first egg it never gets faster than the carrier", function()

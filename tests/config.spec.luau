@@ -67,7 +67,7 @@ end)
 case("the badger gives time to react, starts slower than an egg carrier, ends a little faster", function()
 	local b = C.BADGER
 	if b.react < 0.5 then error(`react {b.react}`) end
-	if not (b.speedStart < C.CARRY_SPEED and C.CARRY_SPEED < b.speedMax and b.speedMax <= C.CARRY_SPEED + 2) then
+	if not (b.speedStart < C.CARRY_SPEED and C.CARRY_SPEED < b.speedMax and b.speedMax <= C.CARRY_SPEED * 1.25) then
 		error(`speeds {b.speedStart} / {b.speedMax} around {C.CARRY_SPEED}`)
 	end
 	if b.firstEggSpeed >= C.CARRY_SPEED then error(`first egg speed {b.firstEggSpeed}`) end

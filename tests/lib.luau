@@ -53,10 +53,22 @@ local function vec(x: number, y: number, z: number?): any
 end
 Vec.__index = function(v, k)
 	if k == "Magnitude" then return math.sqrt(v.X ^ 2 + v.Y ^ 2 + v.Z ^ 2) end
+	if k == "Unit" then
+		local m = math.sqrt(v.X ^ 2 + v.Y ^ 2 + v.Z ^ 2)
+		return vec(v.X / m, v.Y / m, v.Z / m)
+	end
 	return nil
 end
 Vec.__add = function(a, b) return vec(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end
 Vec.__sub = function(a, b) return vec(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end
+-- vector * number, number * vector, or vector * vector (per axis), like Roblox
+Vec.__mul = function(a, b)
+	if type(a) == "number" then return vec(a * b.X, a * b.Y, a * b.Z) end
+	if type(b) == "number" then return vec(a.X * b, a.Y * b, a.Z * b) end
+	return vec(a.X * b.X, a.Y * b.Y, a.Z * b.Z)
+end
+Vec.__div = function(a, b) return vec(a.X / b, a.Y / b, a.Z / b) end
+Vec.__unm = function(a) return vec(-a.X, -a.Y, -a.Z) end
 Vec.__eq = function(a, b) return a.X == b.X and a.Y == b.Y and a.Z == b.Z end
 Vec.__tostring = function(v) return `({v.X}, {v.Y}, {v.Z})` end
 local function v2(x: number, y: number): any return vec(x, y, 0) end

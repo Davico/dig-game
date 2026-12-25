@@ -2,6 +2,10 @@
 -- Moves a nest guard through the dig field along a CellPath, on the server. The guard is a model whose
 -- PrimaryPart is its only anchored part (the rest is welded to it); only that part is moved, and clients smooth it
 -- (client/GuardView). Walking at the speed it is given, falling at Config.GUARD.fallSpeed, a step up is a little hop.
+-- It gets a new path often (every Config.BADGER.repath in a chase). Each one starts at the cell it is in, so if it is
+-- already on its way along the path's first stretch it keeps going instead of walking back to that cell's center.
+-- It moves only along cell-center lines (turns go through the corner cell, a step is up then over, a fall is out
+-- over the hole then straight down), so it never cuts through a block.
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
 local Grid = require(Shared.Grid)
@@ -16,8 +20,8 @@ export type Walker = {
 	isAir: CellPath.IsAir,
 	pos: Vector3, -- the point on the floor under it
 	facing: Vector3,
-	path: { Vector3 },
-	i: number,
+	path: { Vector3 }, -- points on the floor (world), walked in order
+	i: number, -- the next point
 }
 
 local Walker = {}
@@ -51,10 +55,38 @@ function Walker.cell(w: Walker): Vector3
 	return Vector3.new(ix, iy, iz)
 end
 
+local EPS = 0.05
+
+-- p lies on the straight stretch from a to b
+local function onStretch(p: Vector3, a: Vector3, b: Vector3): boolean
+	local ab, ap = b - a, p - a
+	local len2 = ab.X * ab.X + ab.Y * ab.Y + ab.Z * ab.Z
+	if len2 < 1e-6 then return ap.Magnitude < EPS end
+	local t = (ap.X * ab.X + ap.Y * ab.Y + ap.Z * ab.Z) / len2
+	if t < -1e-3 or t > 1 + 1e-3 then return false end
+	return (a + ab * t - p).Magnitude < EPS
+end
+
 -- a new path from where it is now toward a cell; true if it can get all the way there
 function Walker.path(w: Walker, to: Vector3, within: ((Vector3) -> boolean)?): boolean
-	local path, reached = CellPath.find(w.isAir, Walker.cell(w), to, within)
-	w.path, w.i = path, 1
+	local here = Walker.cell(w)
+	local cells, reached = CellPath.find(w.isAir, here, to, within)
+	local points: { Vector3 } = {}
+	for _, c in cells do table.insert(points, floorOf(c)) end
+	w.path, w.i = points, 1
+	-- already on one of the first stretches (between two cell centers, or halfway up a step): go on from there.
+	-- Three: in the air above a step, the path starts down at the step's foot, then up, then over
+	for j = 1, math.min(3, #points - 1) do
+		if onStretch(w.pos, points[j], points[j + 1]) then
+			w.i = j + 1
+			return reached
+		end
+	end
+	-- just walked out over a hole (the path starts where it will land): out to the middle first, then straight down
+	local first = cells[1]
+	if first and not CellPath.stands(w.isAir, here.X, here.Y, here.Z) and first.X == here.X and first.Z == here.Z and first.Y > here.Y then
+		table.insert(points, 1, Vector3.new(points[1].X, w.pos.Y, points[1].Z))
+	end
 	return reached
 end
 
@@ -74,7 +106,7 @@ end
 function Walker.step(w: Walker, dt: number, speed: number)
 	local left = dt
 	while left > 0 and w.i <= #w.path do
-		local goal = floorOf(w.path[w.i])
+		local goal = w.path[w.i]
 		local d = goal - w.pos
 		local flat = d * Vector3.new(1, 0, 1)
 		local len = d.Magnitude

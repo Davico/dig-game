@@ -110,7 +110,7 @@ Config.EGG_RESPAWN = 45
 Config.BADGER = {
 	sleepMin = 3.5, sleepMax = 6, warn = 0.8, awakeMin = 1.6, awakeMax = 2.6, moveTolerance = 2.5, push = 70,
 	react = 0.5, headStart = 1,
-	speedStart = 11, speedGain = 1.5, speedMax = 14, firstEggSpeed = 11,
+	speedStart = 11, speedGain = 1.5, speedMax = 14.5, firstEggSpeed = 11,
 	chaseTime = 10, leash = 14, giveUpAbove = 2, aboveHold = 0.5,
 	catchRange = 4, catchHeight = 3, catchBelow = 2,
 	repath = 0.25, confused = 1.5, returnSpeed = 8,
