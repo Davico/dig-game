@@ -98,6 +98,12 @@ Config.NESTS = {
 	{ kind = "mole", egg = "clay", ix = 4, iy = 15, iz = 12 },
 	{ kind = "mole", egg = "clay", ix = 17, iy = 14, iz = 15 },
 } :: { NestDef }
+-- chamber size per kind: half = cells from the center to a side wall (1 = 3x3), height = cells up from the floor cell
+export type NestShape = { half: number, height: number }
+Config.NEST_SHAPES = {
+	badger = { half = 1, height = 2 },
+	mole = { half = 1, height = 2 },
+} :: { [string]: NestShape }
 Config.EGG_RESPAWN = 45
 -- the badger. Asleep, then awake for a while: who moves inside the nest is pushed out, but an egg carrier is chased.
 --   react: seconds after the eyes open before moving counts; headStart: the ❗ moment before it runs

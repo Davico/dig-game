@@ -7,6 +7,7 @@ local Config = require(Shared.Config)
 local Grid = require(Shared.Grid)
 local Net = require(Shared.Net)
 local Models = require(Shared.Models)
+local NestShape = require(Shared.NestShape)
 local Data = require(script.Parent.Data)
 local Dig = require(script.Parent.Dig)
 local Goals = require(script.Parent.Goals)
@@ -35,20 +36,9 @@ local fx = Instance.new("Folder")
 fx.Name = "FX"
 fx.Parent = workspace
 
-local function chamberCells(d: Config.NestDef): { Vector3 }
-	local list = {}
-	for y = d.iy - 1, d.iy do
-		for z = d.iz - 1, d.iz + 1 do
-			for x = d.ix - 1, d.ix + 1 do table.insert(list, Vector3.new(x, y, z)) end
-		end
-	end
-	return list
-end
-
--- the chamber (3x3 cells, 2 high) plus a small margin; a tunnel behind a full wall is always outside
+-- the chamber (its size depends on the kind) plus a small margin; a tunnel behind a full wall is always outside
 local function isInside(n: Nest, pos: Vector3): boolean
-	local d = pos - n.center
-	return math.abs(d.X) < B * 1.5 + 1.5 and math.abs(d.Z) < B * 1.5 + 1.5 and pos.Y > n.floorY - 2 and pos.Y < n.floorY + B * 2 + 2
+	return NestShape.inside(n.def, n.center, n.floorY, pos)
 end
 
 local function rootOf(player: Player): BasePart?
@@ -185,7 +175,7 @@ end
 
 -- chambers must be reserved before the field is built
 function Nests.reserveChambers()
-	for _, d in Config.NESTS do Dig.reserve(chamberCells(d)) end
+	for _, d in Config.NESTS do Dig.reserve(NestShape.cells(d)) end
 end
 
 function Nests.start()
