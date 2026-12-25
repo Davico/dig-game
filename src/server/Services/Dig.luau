@@ -8,6 +8,7 @@ local Grid = require(Shared.Grid)
 local Net = require(Shared.Net)
 local DigMath = require(Shared.DigMath)
 local TokenBucket = require(Shared.TokenBucket)
+local LadderPlan = require(Shared.LadderPlan)
 local Data = require(script.Parent.Data)
 local Goals = require(script.Parent.Goals)
 local Models = require(Shared.Models)
@@ -20,6 +21,8 @@ local air: { [number]: boolean } = {}
 local damage: { [number]: number } = {}
 local parts: { [number]: BasePart } = {}
 local ladders: { [Player]: { BasePart } } = {}
+local ladderAt: { [number]: BasePart } = {} -- cell key -> the ladder in it
+local noLadder: { [number]: boolean } = {} -- cells where an egg or a bell stands
 local digRate: { [Player]: TokenBucket.Bucket } = {}
 local reserved: { [number]: boolean } = {} -- chamber cells (nests): stay air on every reset
 local warnedAt: { [Player]: number } = {} -- the last "too hard" message: at most one every WARN_GAP seconds
@@ -84,6 +87,10 @@ end
 
 function Dig.reserve(cells: { Vector3 })
 	for _, c in cells do reserved[Grid.key(c.X, c.Y, c.Z)] = true end
+end
+
+function Dig.noLadders(cells: { Vector3 })
+	for _, c in cells do noLadder[Grid.key(c.X, c.Y, c.Z)] = true end
 end
 
 function Dig.isAir(ix: number, iy: number, iz: number): boolean
@@ -174,30 +181,41 @@ local function onDig(player: Player, ix: any, iy: any, iz: any)
 	end
 end
 
+-- one tap: up to Config.LADDER_STACK ladders straight up from this cell. The server checks every cell itself
+-- (in the field, air, no ladder yet, in reach, no egg or bell); the client only says where the first one goes.
 local function onLadder(player: Player, ix: any, iy: any, iz: any)
 	if typeof(ix) ~= "number" or typeof(iy) ~= "number" or typeof(iz) ~= "number" then return end
 	ix, iy, iz = math.floor(ix), math.floor(iy), math.floor(iz)
-	if not Grid.inField(ix, iy, iz) or isSolid(ix, iy, iz) then return end
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local pos = Grid.toWorld(ix, iy, iz)
-	if not root or (root.Position - pos).Magnitude > Config.DIG.reach then return end
+	if not root then return end
+	local from = root.Position
+	local cells = LadderPlan.cells(Vector3.new(ix, iy, iz), function(c: Vector3): boolean
+		if not Grid.inField(c.X, c.Y, c.Z) or isSolid(c.X, c.Y, c.Z) then return false end
+		local k = Grid.key(c.X, c.Y, c.Z)
+		if ladderAt[k] or noLadder[k] then return false end
+		return (from - Grid.toWorld(c.X, c.Y, c.Z)).Magnitude <= Config.DIG.reach
+	end, Config.LADDER_STACK)
 	local list = ladders[player] or {}
 	ladders[player] = list
-	for _, l in laddersFolder:GetChildren() do
-		if (l :: BasePart).Position == pos then return end
+	for _, c in cells do
+		if #list >= Config.MAX_LADDERS then
+			local oldest = table.remove(list, 1)
+			if oldest then
+				local ox, oy, oz = Grid.fromWorld(oldest.Position)
+				ladderAt[Grid.key(ox, oy, oz)] = nil
+				oldest:Destroy()
+			end
+		end
+		local t = Instance.new("TrussPart")
+		t.Anchored = true
+		t.Size = Vector3.new(2, B, 2)
+		t.CFrame = CFrame.new(Grid.toWorld(c.X, c.Y, c.Z))
+		t.Color = Color3.fromRGB(176, 122, 70)
+		t.Parent = laddersFolder
+		table.insert(list, t)
+		ladderAt[Grid.key(c.X, c.Y, c.Z)] = t
 	end
-	if #list >= Config.MAX_LADDERS then
-		local oldest = table.remove(list, 1)
-		if oldest then oldest:Destroy() end
-	end
-	local t = Instance.new("TrussPart")
-	t.Anchored = true
-	t.Size = Vector3.new(2, B, 2)
-	t.CFrame = CFrame.new(pos)
-	t.Color = Color3.fromRGB(176, 122, 70)
-	t.Parent = laddersFolder
-	table.insert(list, t)
 end
 
 function Dig.onReset(cb: () -> ())
@@ -215,6 +233,7 @@ function Dig.reset()
 	end
 	laddersFolder:ClearAllChildren()
 	table.clear(ladders)
+	table.clear(ladderAt)
 	build()
 	for _, cb in resetCallbacks do task.spawn(cb) end
 end

@@ -1,6 +1,7 @@
 --!strict
 -- Shovel: hold click or a still finger on a block to keep digging; a tap is one hit.
--- Ladder: click or tap a wall or a ladder to place one. A moving finger only turns the camera.
+-- Ladder: click or tap a wall or a ladder to place up to Config.LADDER_STACK, straight up; the ghost shows them all.
+-- A moving finger only turns the camera.
 -- A finger that starts at the joystick is walking and never digs, but a second finger can dig while walking.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -11,6 +12,8 @@ local Config = require(Shared.Config)
 local Grid = require(Shared.Grid)
 local Net = require(Shared.Net)
 local DigMath = require(Shared.DigMath)
+local LadderPlan = require(Shared.LadderPlan)
+local NestShape = require(Shared.NestShape)
 local FxBudget = require(script.Parent.FxBudget)
 local TouchGesture = require(script.Parent.TouchGesture)
 local DigFx = require(script.Parent.DigFx)
@@ -146,6 +149,28 @@ local function inReach(pos: Vector3): boolean
 	return root ~= nil and (root.Position - pos).Magnitude <= Config.DIG.reach
 end
 
+-- cells with a ladder, and cells where one may never go (eggs, bells): the ghost shows what the server will place
+local ladderCells: { [string]: boolean } = {}
+local noLadder: { [string]: boolean } = {}
+for _, d in Config.NESTS do
+	for _, c in NestShape.noLadder(d) do noLadder[LadderPlan.key(c)] = true end
+end
+local function ladderKey(part: Instance): string?
+	if not part:IsA("BasePart") then return nil end
+	local ix, iy, iz = Grid.fromWorld(part.Position)
+	return LadderPlan.key(Vector3.new(ix, iy, iz))
+end
+
+-- the ladders one tap places from this first cell (the same rules as the server)
+local function ladderPlan(ix: number, iy: number, iz: number): { Vector3 }
+	return LadderPlan.cells(Vector3.new(ix, iy, iz), function(c: Vector3): boolean
+		if not Grid.inField(c.X, c.Y, c.Z) or DigFx.blockAt(c.X, c.Y, c.Z) then return false end
+		local k = LadderPlan.key(c)
+		if ladderCells[k] or noLadder[k] then return false end
+		return inReach(Grid.toWorld(c.X, c.Y, c.Z))
+	end, Config.LADDER_STACK)
+end
+
 -- which cell a ladder goes into for this hit
 local function ladderCell(hit: RaycastResult): (number?, number?, number?)
 	local part = hit.Instance
@@ -187,12 +212,28 @@ function Digger.start()
 	box.LineThickness = 0.08
 	box.SurfaceTransparency = 0.85
 	box.Parent = fx
-	local ghost = Instance.new("TrussPart")
-	ghost.Anchored, ghost.CanCollide, ghost.CanQuery, ghost.CanTouch = true, false, false, false
-	ghost.Size = Vector3.new(2, Config.BLOCK, 2)
-	ghost.Transparency = 1
-	ghost.Color = Color3.fromRGB(140, 255, 150)
-	ghost.Parent = fx
+	local ghosts: { TrussPart } = {}
+	for _ = 1, Config.LADDER_STACK do
+		local ghost = Instance.new("TrussPart")
+		ghost.Anchored, ghost.CanCollide, ghost.CanQuery, ghost.CanTouch = true, false, false, false
+		ghost.Size = Vector3.new(2, Config.BLOCK, 2)
+		ghost.Transparency = 1
+		ghost.Color = Color3.fromRGB(140, 255, 150)
+		ghost.Parent = fx
+		table.insert(ghosts, ghost)
+	end
+	for _, l in ladders:GetChildren() do
+		local k = ladderKey(l)
+		if k then ladderCells[k] = true end
+	end
+	ladders.ChildAdded:Connect(function(l: Instance)
+		local k = ladderKey(l)
+		if k then ladderCells[k] = true end
+	end)
+	ladders.ChildRemoved:Connect(function(l: Instance)
+		local k = ladderKey(l)
+		if k then ladderCells[k] = nil end
+	end)
 
 	-- mouse: hold the button to dig, click to place a ladder
 	local mousePointer: Vector2? = nil
@@ -297,7 +338,7 @@ function Digger.start()
 	RunService.RenderStepped:Connect(function()
 		local kind = equipped()
 		box.Adornee = nil
-		ghost.Transparency = 1
+		for _, g in ghosts do g.Transparency = 1 end
 		-- where we aim and whether we keep digging: a following finger wins over the mouse
 		local pointer, holding = mousePointer, mouseHolding
 		if gesture then
@@ -324,10 +365,19 @@ function Digger.start()
 		elseif kind == "Ladder" then
 			local ix, iy, iz = ladderCell(hit)
 			if ix and iy and iz and Grid.inField(ix, iy, iz) then
-				local pos = Grid.toWorld(ix, iy, iz)
-				ghost.Position = pos
-				ghost.Transparency = 0.5
-				ghost.Color = inReach(pos) and Color3.fromRGB(140, 255, 150) or Color3.fromRGB(255, 110, 110)
+				local plan = ladderPlan(ix, iy, iz)
+				if #plan == 0 then
+					-- nothing would be placed: one red ghost where it was aimed
+					ghosts[1].Position = Grid.toWorld(ix, iy, iz)
+					ghosts[1].Transparency = 0.5
+					ghosts[1].Color = Color3.fromRGB(255, 110, 110)
+				end
+				for i, c in plan do
+					local g = ghosts[i]
+					g.Position = Grid.toWorld(c.X, c.Y, c.Z)
+					g.Transparency = 0.5
+					g.Color = Color3.fromRGB(140, 255, 150)
+				end
 			end
 		end
 	end)

@@ -39,6 +39,23 @@ function NestShape.inside(d: Def, center: Vector3, floorY: number, pos: Vector3)
 	return math.abs(dx) < side and math.abs(dz) < side and pos.Y > floorY - 2 and pos.Y < floorY + B * s.height + 2
 end
 
+-- Echo's bells stand in three corners of its chamber, on the floor (the fourth corner is its crystal bed)
+local BELL_CORNERS = { { -2, -2 }, { 2, -2 }, { -2, 2 } }
+function NestShape.bells(d: Def): { Vector3 }
+	local list = {}
+	if d.kind == "echo" then
+		for _, c in BELL_CORNERS do table.insert(list, Vector3.new(d.ix + c[1], d.iy, d.iz + c[2])) end
+	end
+	return list
+end
+
+-- cells where a ladder may never go: where the egg stands, and the bells
+function NestShape.noLadder(d: Def): { Vector3 }
+	local list = NestShape.bells(d)
+	table.insert(list, Vector3.new(d.ix, d.iy, d.iz))
+	return list
+end
+
 -- the smallest number of solid cells between two chambers (0: they touch or overlap)
 function NestShape.gap(a: Box, b: Box): number
 	local function axis(a0: number, a1: number, b0: number, b1: number): number

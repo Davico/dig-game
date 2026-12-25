@@ -179,9 +179,12 @@ local function buildNest(i: number, d: Config.NestDef): Nest
 	return n
 end
 
--- chambers must be reserved before the field is built
+-- chambers must be reserved before the field is built; no ladder ever goes where an egg or a bell stands
 function Nests.reserveChambers()
-	for _, d in Config.NESTS do Dig.reserve(NestShape.cells(d)) end
+	for _, d in Config.NESTS do
+		Dig.reserve(NestShape.cells(d))
+		Dig.noLadders(NestShape.noLadder(d))
+	end
 end
 
 function Nests.start()

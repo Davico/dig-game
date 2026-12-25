@@ -10,6 +10,7 @@ Config.FIELD_RESET_MINUTES = 15
 -- (network lag bunches them up), refilled at that average pace
 Config.DIG = { reach = 18, minInterval = 0.12, burst = 3 }
 Config.MAX_LADDERS = 40
+Config.LADDER_STACK = 3 -- one tap places up to this many ladders, straight up through empty cells in reach
 -- effect budget (client). hitDebris/breakDebris: little cubes per hit and per broken block;
 -- maxDebris/maxCracks/maxPops: how many may exist at once (pools), maxParts: all of them together;
 -- phoneScale: phones get this share of everything; voices: copies of one sound that may play at once;

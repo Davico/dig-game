@@ -18,6 +18,7 @@ local Models = require(Shared.Models)
 local Walker = require(script.Parent.Walker)
 local ChaseRules = require(script.Parent.ChaseRules)
 local EchoRules = require(script.Parent.EchoRules)
+local NestShape = require(Shared.NestShape)
 local NestKit = require(script.Parent.NestKit)
 
 type Nest = NestKit.Nest
@@ -406,12 +407,12 @@ function Echo.build(n: Nest, kit: NestKit.Kit, at: CFrame)
 		homeCell = Vector3.new(d.ix + 1, d.iy, d.iz + 1), walker = Walker.new(model, HOVER, K.isAir, true),
 		bells = {}, pending = nil, restUntil = 0,
 	}
-	for _, corner in { { -2, -2 }, { 2, -2 }, { -2, 2 } } do
-		local home = cellAt(corner[1], corner[2])
+	for _, cell in NestShape.bells(d) do
+		local home = cellAt(cell.X - d.ix, cell.Z - d.iz)
 		local part, fill = Models.bell(n.folder, home)
 		local noteGui = Models.label(part, "", Color3.fromRGB(255, 240, 160), 2.2, 30)
 		noteGui.MaxDistance = 50
-		local bell: Bell = { part = part, fill = fill, home = home, cell = Vector3.new(d.ix + corner[1], d.iy, d.iz + corner[2]), rungAt = nil, rings = 0, note = noteGui:FindFirstChild("Text") :: TextLabel }
+		local bell: Bell = { part = part, fill = fill, home = home, cell = cell, rungAt = nil, rings = 0, note = noteGui:FindFirstChild("Text") :: TextLabel }
 		table.insert(e.bells, bell)
 		part.Touched:Connect(function(hit: BasePart)
 			local player = Players:GetPlayerFromCharacter(hit.Parent)
